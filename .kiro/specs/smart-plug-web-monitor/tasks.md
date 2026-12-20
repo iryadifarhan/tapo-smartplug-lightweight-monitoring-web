@@ -14,11 +14,11 @@ This plan outlines the implementation tasks for building a lightweight web appli
   _Requirements: 6.1, 6.3, 6.4_
 
 ### 2. Core Smart Plug Integration
-- [ ] 2.1 Implement `SmartPlugManager` class with async connection handling; pass `TAPO_USERNAME` / `TAPO_PASSWORD` from env to each device for KLAP authentication
+- [x] 2.1 Implement `SmartPlugManager` class with async connection handling; pass `TAPO_USERNAME` / `TAPO_PASSWORD` from env to each device for KLAP authentication
   _Requirements: 1.1, 1.2, 1.3, 1.4_
-- [ ] 2.2 Add status polling with 10-second interval and exponential-backoff error handling
+- [x] 2.2 Add status polling with 10-second interval and exponential-backoff error handling
   _Requirements: 2.1, 2.2, 2.3, 2.4_
-- [ ] 2.3 Implement on/off control functions with per-command error propagation
+- [x] 2.3 Implement on/off control functions with per-command error propagation
   _Requirements: 3.1, 3.2, 3.3_
 - [ ] 2.4 Create mock smart plug simulator for unit and integration tests
   _Requirements: 7.1, 7.2_
@@ -48,9 +48,9 @@ This plan outlines the implementation tasks for building a lightweight web appli
   _Requirements: 2.1, 4.3_
 
 ### 5. Configuration Management
-- [ ] 5.1 Implement `ConfigurationManager` class that loads `.env` via `python-dotenv` and merges YAML settings
+- [x] 5.1 Implement `ConfigurationManager` class that loads `.env` via `python-dotenv` and merges YAML settings
   _Requirements: 6.1, 6.2, 6.3, 6.4_
-- [ ] 5.2 Wire `TAPO_USERNAME` / `TAPO_PASSWORD` from env into `SmartPlugManager`; ensure neither value is logged or returned by any API endpoint
+- [x] 5.2 Wire `TAPO_USERNAME` / `TAPO_PASSWORD` from env into `SmartPlugManager`; ensure neither value is logged or returned by any API endpoint
   _Requirements: 1.4, 6.4_
 - [ ] 5.3 Add configuration validation with descriptive startup errors (e.g., missing credentials, invalid IP)
   _Requirements: 6.2, 7.4_
