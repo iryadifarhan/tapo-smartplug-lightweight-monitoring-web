@@ -76,17 +76,17 @@ This plan outlines the implementation tasks for building a lightweight web appli
 ### 8. Testing
 - [x] 8.1 Write unit tests for SmartPlugManager
   _Requirements: 1.1, 1.2, 1.3_
-- [ ] 8.2 Write API endpoint tests
+- [x] 8.2 Write API endpoint tests
   _Requirements: 2.1, 3.1, 3.2_
-- [ ] 8.3 Create integration tests with mock plugs
+- [x] 8.3 Create integration tests with mock plugs
   _Requirements: 2.4, 3.4_
 - [ ] 8.4 Test Docker deployment locally
   _Requirements: 5.1, 5.2, 5.3_
-- [ ] 8.5 Validate property tests from design correctness properties
+- [x] 8.5 Validate property tests from design correctness properties
   _Requirements: All correctness properties_
 
 ### 9. Documentation and Deployment
-- [ ] 9.1 Create README with setup instructions
+- [x] 9.1 Create README with setup instructions
   _Requirements: 5.1, 5.2, 6.1_
 - [ ] 9.2 Document configuration options and examples
   _Requirements: 6.1, 6.3_
