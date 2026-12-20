@@ -20,6 +20,7 @@ class AppSettings:
     polling_interval: float = DEFAULT_POLL_INTERVAL
     web_port: int = 8080
     log_level: str = "INFO"
+    log_directory: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

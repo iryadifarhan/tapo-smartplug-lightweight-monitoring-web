@@ -54,7 +54,9 @@ class SimulatedNetwork:
         self.plugs = plugs
         self.attempts: list[str] = []
 
-    async def discover_single(self, host: str, *, credentials: Credentials):
+    async def discover_single(
+        self, host: str, *, credentials: Credentials
+    ) -> SimulatedPlug:
         self.attempts.append(host)
         if credentials != Credentials("mock-user", "mock-password"):
             raise AuthenticationError("Simulated authentication failed")

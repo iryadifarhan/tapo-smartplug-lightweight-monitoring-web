@@ -21,6 +21,7 @@ ENVIRONMENT_OVERRIDES = {
     "POLLING_INTERVAL": "polling_interval",
     "WEB_PORT": "web_port",
     "LOG_LEVEL": "log_level",
+    "LOG_DIR": "log_directory",
 }
 HOST_LABEL = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\Z")
 

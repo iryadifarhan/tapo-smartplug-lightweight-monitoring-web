@@ -60,7 +60,7 @@ This plan outlines the implementation tasks for building a lightweight web appli
   _Requirements: 5.1_
 - [x] 6.2 Write `docker-compose.yml` with `env_file: .env`, NAS volume mounts (`/mnt/nas/smart-plug/{config,data,logs}`), `mem_limit: 128m`, and log rotation (`max-size: 10m`, `max-file: 3`)
   _Requirements: 5.2, 5.3, 5.4_
-- [ ] 6.3 Add `.gitignore` entry for `.env`; commit `.env.example` with placeholder values
+- [x] 6.3 Add `.gitignore` entry for `.env`; commit `.env.example` with placeholder values
   _Requirements: 6.4_
 - [ ] 6.4 Smoke-test Docker build and `docker-compose up` on the target ARM board
   _Requirements: 5.1, 5.3_
@@ -68,13 +68,13 @@ This plan outlines the implementation tasks for building a lightweight web appli
 ### 7. Logging and Monitoring
 - [x] 7.1 Implement structured logging throughout application
   _Requirements: 7.1, 7.2, 7.4_
-- [ ] 7.2 Add log rotation and file management
+- [x] 7.2 Add log rotation and file management
   _Requirements: 7.1_
-- [ ] 7.3 Create log viewing interface in web UI
+- [x] 7.3 Create log viewing interface in web UI
   _Requirements: 7.1, 7.2_
 
 ### 8. Testing
-- [ ] 8.1 Write unit tests for SmartPlugManager
+- [x] 8.1 Write unit tests for SmartPlugManager
   _Requirements: 1.1, 1.2, 1.3_
 - [ ] 8.2 Write API endpoint tests
   _Requirements: 2.1, 3.1, 3.2_

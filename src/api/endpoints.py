@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from ..logging_config import recent_logs
 from ..models import ControlResult, PlugStatus
 from ..smart_plug_manager import PlugControlError, SmartPlugManager
 
@@ -43,6 +44,11 @@ async def health(request: Request, manager: Manager) -> HealthStatus:
         connected_plugs=connected,
         uptime_seconds=int(monotonic() - request.app.state.started_at),
     )
+
+
+@router.get("/logs")
+def logs(request: Request) -> list[dict[str, str]]:
+    return recent_logs(request.app.state.log_file)
 
 
 @router.get("/plugs")

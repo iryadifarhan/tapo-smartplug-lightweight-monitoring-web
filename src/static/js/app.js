@@ -192,6 +192,31 @@ async function controlPlug(id) {
   }
 }
 
+async function loadLogs() {
+  const button = byId("refresh-logs");
+  const note = byId("log-feedback");
+  button.disabled = true;
+  note.textContent = "Loading activity…";
+  try {
+    const log = await requestJSON("/api/logs");
+    byId("log-entries").replaceChildren(...log.map((entry) => {
+      const row = document.createElement("li");
+      const time = document.createElement("time");
+      const level = document.createElement("strong");
+      time.dateTime = entry.timestamp;
+      time.textContent = new Date(entry.timestamp).toLocaleString();
+      level.textContent = entry.level;
+      row.append(time, level, ` ${entry.message}`);
+      return row;
+    }));
+    note.textContent = log.length ? "" : "No activity recorded.";
+  } catch (error) {
+    note.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function connectUpdates() {
   const url = new URL("/ws/updates", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
@@ -230,6 +255,11 @@ function connectUpdates() {
 details.addEventListener("close", () => { selectedId = null; });
 refreshButton.addEventListener("click", refresh);
 reloadButton.addEventListener("click", reloadConfiguration);
+byId("open-logs").addEventListener("click", () => {
+  byId("log-dialog").showModal();
+  loadLogs();
+});
+byId("refresh-logs").addEventListener("click", loadLogs);
 window.addEventListener("pagehide", () => {
   leaving = true;
   clearTimeout(reconnectTimer);

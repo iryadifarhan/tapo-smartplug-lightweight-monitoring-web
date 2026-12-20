@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from .api.endpoints import router
 from .api.websocket import router as websocket_router
 from .config_manager import ConfigurationError, ConfigurationManager
-from .logging_config import application_logging
+from .logging_config import application_logging, get_log_file
 from .smart_plug_manager import SmartPlugManager
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -38,12 +38,14 @@ def create_app(configuration: ConfigurationManager | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        with application_logging() as app_logger:
-            try:
-                settings = config.load()
-            except ConfigurationError as error:
+        try:
+            settings = config.load()
+        except ConfigurationError as error:
+            with application_logging():
                 logger.error("Startup configuration error: %s", error)
-                raise
+            raise
+        app.state.log_file = get_log_file(settings.log_directory)
+        with application_logging(app.state.log_file) as app_logger:
             app_logger.setLevel(settings.log_level.upper())
             manager = config.create_plug_manager()
             app.state.started_at = monotonic()

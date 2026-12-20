@@ -14,6 +14,7 @@
     <header class="page-header">
       <h1>Smart Plug Monitor</h1>
       <div class="toolbar">
+        <button type="button" class="button" id="open-logs">Activity log</button>
         <button type="button" class="button" id="reload-config">Reload configuration</button>
         <button type="button" class="button button-primary" id="refresh">Refresh</button>
       </div>
@@ -62,6 +63,17 @@
     </header>
     <dl id="detail-readings" class="readings detail-readings"></dl>
     <div class="detail-chart"><canvas id="detail-chart" role="img" aria-label="Recent power usage in watts"></canvas></div>
+  </dialog>
+  <dialog id="log-dialog" aria-labelledby="log-title">
+    <header class="section-header">
+      <h2 id="log-title">Activity log</h2>
+      <div class="toolbar">
+        <button type="button" class="button" id="refresh-logs">Refresh logs</button>
+        <form method="dialog"><button class="button">Close</button></form>
+      </div>
+    </header>
+    <p class="muted" id="log-feedback" role="status"></p>
+    <ol class="log-list" id="log-entries"></ol>
   </dialog>
 </body>
 </html>
