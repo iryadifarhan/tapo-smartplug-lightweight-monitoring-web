@@ -40,11 +40,11 @@ This plan outlines the implementation tasks for building a lightweight web appli
   _Requirements: 4.1, 4.2, 4.3_
 - [x] 4.2 Implement JavaScript fetch layer for REST API communication
   _Requirements: 4.2, 4.3, 4.4_
-- [ ] 4.3 Add WebSocket client that parses incoming JSON and refreshes UI in real-time
+- [x] 4.3 Add WebSocket client that parses incoming JSON and refreshes UI in real-time
   _Requirements: 2.4, 4.4_
-- [ ] 4.4 Implement on/off control buttons with optimistic UI feedback and error display
+- [x] 4.4 Implement on/off control buttons with optimistic UI feedback and error display
   _Requirements: 3.1, 3.2, 3.3_
-- [ ] 4.5 Add power usage sparklines/charts using Chart.js
+- [x] 4.5 Add power usage sparklines/charts using Chart.js
   _Requirements: 2.1, 4.3_
 
 ### 5. Configuration Management
@@ -56,9 +56,9 @@ This plan outlines the implementation tasks for building a lightweight web appli
   _Requirements: 6.2, 7.4_
 
 ### 6. Dockerization
-- [ ] 6.1 Write single `Dockerfile` using `python:3.12-slim` base (supports aarch64 natively; no Rust compiler needed)
+- [x] 6.1 Write single `Dockerfile` using `python:3.12-slim` base (supports aarch64 natively; no Rust compiler needed)
   _Requirements: 5.1_
-- [ ] 6.2 Write `docker-compose.yml` with `env_file: .env`, NAS volume mounts (`/mnt/nas/smart-plug/{config,data,logs}`), `mem_limit: 128m`, and log rotation (`max-size: 10m`, `max-file: 3`)
+- [x] 6.2 Write `docker-compose.yml` with `env_file: .env`, NAS volume mounts (`/mnt/nas/smart-plug/{config,data,logs}`), `mem_limit: 128m`, and log rotation (`max-size: 10m`, `max-file: 3`)
   _Requirements: 5.2, 5.3, 5.4_
 - [ ] 6.3 Add `.gitignore` entry for `.env`; commit `.env.example` with placeholder values
   _Requirements: 6.4_

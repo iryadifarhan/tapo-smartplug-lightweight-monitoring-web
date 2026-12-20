@@ -64,6 +64,11 @@ h3 { font-size: 1.12rem; }
 .state[data-state="offline"], .feedback[data-error="true"] { color: var(--danger); }
 .readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: .85rem 0; }
 .readings > div { border-top: 1px solid var(--border); padding-top: .6rem; }
+.card-actions { justify-content: space-between; }
+.control:not(:disabled) { color: var(--accent); }
+.sparkline, .detail-chart { position: relative; }
+.sparkline { height: 3rem; margin: .4rem 0; }
+.detail-chart { height: 11rem; }
 dt { font-size: .8rem; }
 dd { font-weight: 630; overflow-wrap: anywhere; }
 .empty, .feedback { color: var(--muted); margin-bottom: 1rem; }

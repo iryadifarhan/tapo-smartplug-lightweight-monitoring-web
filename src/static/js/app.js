@@ -1,3 +1,5 @@
+import { drawPower, forgetPower, rememberPower } from "./charts.js";
+
 const byId = (id) => document.getElementById(id);
 const devices = byId("devices");
 const empty = byId("empty");
@@ -9,7 +11,13 @@ const reloadButton = byId("reload-config");
 
 const statuses = new Map();
 const cards = new Map();
+const pendingCommands = new Map();
 let selectedId = null;
+let socket = null;
+let reconnectTimer = null;
+let fallbackTimer = null;
+let reconnectDelay = 1000;
+let leaving = false;
 
 async function requestJSON(path, options) {
   const response = await fetch(path, options);
@@ -40,18 +48,25 @@ function updateCard(status) {
     card = cardTemplate.content.firstElementChild.cloneNode(true);
     card.dataset.plugId = id;
     card.querySelector("button.details").addEventListener("click", () => openDetails(id));
+    card.querySelector("button.control").addEventListener("click", () => controlPlug(id));
     cards.set(id, card);
     devices.append(card);
   }
 
   const online = status.connection_ok;
+  const pending = pendingCommands.get(id);
   const state = card.querySelector(".state");
-  state.textContent = online ? (status.is_on ? "On" : "Off") : "Offline";
-  state.dataset.state = online ? (status.is_on ? "on" : "off") : "offline";
+  state.textContent = pending ? `Turning ${pending}…` : online ? (status.is_on ? "On" : "Off") : "Offline";
+  state.dataset.state = pending || (online ? (status.is_on ? "on" : "off") : "offline");
+  const control = card.querySelector("button.control");
+  control.disabled = !online || Boolean(pending);
+  control.textContent = status.is_on ? "Turn off" : "Turn on";
+  card.setAttribute("aria-busy", String(Boolean(pending)));
   card.querySelector(".plug-name").textContent = status.name;
   card.querySelector(".plug-power").textContent = reading(online ? status.power_watts : null, "W");
   card.querySelector(".plug-voltage").textContent = reading(online ? status.voltage : null, "V");
   card.querySelector(".plug-current").textContent = reading(online ? status.current : null, "A", 3);
+  drawPower(card.querySelector("canvas"), id);
 }
 
 function updateSummary() {
@@ -83,12 +98,13 @@ function updateDetails(status) {
     row.append(title, detail);
     return row;
   }));
+  drawPower(byId("detail-chart"), status.plug_id, true);
 }
 
 async function openDetails(id) {
   selectedId = id;
-  updateDetails(statuses.get(id));
   details.showModal();
+  updateDetails(statuses.get(id));
   try {
     const status = await requestJSON(`/api/plugs/${encodeURIComponent(id)}/status`);
     if (selectedId === id) applyStatus(status);
@@ -102,6 +118,7 @@ async function openDetails(id) {
 
 function applyStatus(status) {
   statuses.set(status.plug_id, status);
+  rememberPower(status);
   updateCard(status);
   if (selectedId === status.plug_id) updateDetails(status);
   updateSummary();
@@ -114,15 +131,17 @@ async function loadDevices() {
     if (ids.has(id)) continue;
     cards.delete(id);
     statuses.delete(id);
+    forgetPower(card.querySelector("canvas"), id);
     card.remove();
     if (selectedId === id) details.close();
   }
   for (const status of list) applyStatus(status);
   updateSummary();
-  byId("connection-status").textContent = "Service connected";
+  if (socket?.readyState !== WebSocket.OPEN) byId("connection-status").textContent = "Polling";
 }
 
 async function refresh() {
+  if (refreshButton.disabled) return;
   refreshButton.disabled = true;
   try {
     await loadDevices();
@@ -149,7 +168,80 @@ async function reloadConfiguration() {
   }
 }
 
+async function controlPlug(id) {
+  const status = statuses.get(id);
+  if (!status?.connection_ok || pendingCommands.has(id)) return;
+  const action = status.is_on ? "off" : "on";
+  pendingCommands.set(id, action);
+  updateCard(status);
+  showFeedback();
+  try {
+    const result = await requestJSON(`/api/plugs/${encodeURIComponent(id)}/control`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    const current = statuses.get(id);
+    if (current) applyStatus({ ...current, is_on: result.is_on });
+    showFeedback(`${status.name} turned ${action}.`);
+  } catch (error) {
+    showFeedback(error.message, true);
+  } finally {
+    pendingCommands.delete(id);
+    if (statuses.has(id)) updateCard(statuses.get(id));
+  }
+}
+
+function connectUpdates() {
+  const url = new URL("/ws/updates", location.href);
+  url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  const connection = new WebSocket(url);
+  socket = connection;
+
+  connection.addEventListener("open", () => {
+    reconnectDelay = 1000;
+    clearInterval(fallbackTimer);
+    fallbackTimer = null;
+    byId("connection-status").textContent = "Live updates";
+    refresh();
+  });
+  connection.addEventListener("message", (event) => {
+    let data;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (data?.event === "configuration_changed") refresh();
+    else if (typeof data?.plug_id === "string") applyStatus(data);
+  });
+  connection.addEventListener("close", () => {
+    if (leaving || socket !== connection) return;
+    byId("connection-status").textContent = "Reconnecting";
+    if (fallbackTimer === null) {
+      refresh();
+      fallbackTimer = setInterval(refresh, 10000);
+    }
+    reconnectTimer = setTimeout(connectUpdates, reconnectDelay);
+    reconnectDelay = Math.min(30000, reconnectDelay * 2);
+  });
+}
+
 details.addEventListener("close", () => { selectedId = null; });
 refreshButton.addEventListener("click", refresh);
 reloadButton.addEventListener("click", reloadConfiguration);
+window.addEventListener("pagehide", () => {
+  leaving = true;
+  clearTimeout(reconnectTimer);
+  clearInterval(fallbackTimer);
+  fallbackTimer = null;
+  socket?.close();
+});
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) {
+    leaving = false;
+    connectUpdates();
+  }
+});
 refresh();
+connectUpdates();

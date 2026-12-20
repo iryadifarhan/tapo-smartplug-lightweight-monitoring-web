@@ -1,0 +1,39 @@
+services:
+  smart-plug-monitor:
+    image: smart-plug-monitor:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    volumes:
+      - type: bind
+        source: /mnt/nas/smart-plug/config
+        target: /app/config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/nas/smart-plug/data
+        target: /app/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/nas/smart-plug/logs
+        target: /app/logs
+        bind:
+          create_host_path: false
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CONFIG_FILE: /app/config/settings.yaml
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      WEB_PORT: "8080"
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    restart: unless-stopped

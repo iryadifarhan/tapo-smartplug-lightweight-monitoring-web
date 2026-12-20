@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark">
   <title>Smart Plug Monitor</title>
   <link rel="stylesheet" href="/static/css/style.css">
+  <script defer src="/static/vendor/chart.umd.min.js"></script>
   <script type="module" src="/static/js/app.js"></script>
 </head>
 <body>
@@ -42,11 +43,15 @@
         <span class="state"></span>
       </header>
       <p class="plug-power"></p>
+      <div class="sparkline"><canvas role="img" aria-label="Recent power usage"></canvas></div>
       <dl class="readings">
         <div><dt>Voltage</dt><dd class="plug-voltage"></dd></div>
         <div><dt>Current</dt><dd class="plug-current"></dd></div>
       </dl>
-      <button type="button" class="button details">View details</button>
+      <div class="toolbar card-actions">
+        <button type="button" class="button details">View details</button>
+        <button type="button" class="button control">Control plug</button>
+      </div>
     </article>
   </template>
 
@@ -56,6 +61,7 @@
       <form method="dialog"><button class="button">Close</button></form>
     </header>
     <dl id="detail-readings" class="readings detail-readings"></dl>
+    <div class="detail-chart"><canvas id="detail-chart" role="img" aria-label="Recent power usage in watts"></canvas></div>
   </dialog>
 </body>
 </html>
