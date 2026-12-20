@@ -1,0 +1,6 @@
+# Add your devices using the format in example_settings.yaml.
+smart_plugs: []
+
+polling_interval: 10
+web_port: 8080
+log_level: INFO

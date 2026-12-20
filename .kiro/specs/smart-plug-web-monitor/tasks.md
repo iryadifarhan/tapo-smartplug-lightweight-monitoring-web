@@ -6,11 +6,11 @@ This plan outlines the implementation tasks for building a lightweight web appli
 ## Tasks
 
 ### 1. Project Setup and Configuration
-- [ ] 1.1 Create project directory structure including `src/`, `tests/`, `config/`, `logs/`
+- [x] 1.1 Create project directory structure including `src/`, `tests/`, `config/`, `logs/`
   _Requirements: 5.1, 5.2, 6.1_
-- [ ] 1.2 Set up Python 3.12 virtual environment and `requirements.txt` / `requirements-dev.txt`
+- [x] 1.2 Set up Python 3.12 virtual environment and `requirements.txt` / `requirements-dev.txt`
   _Requirements: 5.1_
-- [ ] 1.3 Create YAML configuration file structure and `.env.example` template with `TAPO_USERNAME` / `TAPO_PASSWORD` placeholders
+- [x] 1.3 Create YAML configuration file structure and `.env.example` template with `TAPO_USERNAME` / `TAPO_PASSWORD` placeholders
   _Requirements: 6.1, 6.3, 6.4_
 
 ### 2. Core Smart Plug Integration

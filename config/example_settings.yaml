@@ -1,0 +1,12 @@
+# Replace the example IP addresses with your devices' LAN addresses or hostnames.
+smart_plugs:
+  - name: "Living Room Lamp"
+    ip: "192.0.2.100"
+    type: "p115"
+  - name: "Kitchen Coffee Maker"
+    ip: "192.0.2.101"
+    type: "p115"
+
+polling_interval: 10
+web_port: 8080
+log_level: INFO
