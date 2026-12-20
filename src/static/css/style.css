@@ -69,6 +69,8 @@ h3 { font-size: 1.12rem; }
 .sparkline, .detail-chart { position: relative; }
 .sparkline { height: 3rem; margin: .4rem 0; }
 .detail-chart { height: 11rem; }
+.energy-history { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.energy-history .button { text-decoration: none; }
 dt { font-size: .8rem; }
 dd { font-weight: 630; overflow-wrap: anywhere; }
 .empty, .feedback { color: var(--muted); margin-bottom: 1rem; }
@@ -83,4 +85,15 @@ dialog::backdrop { background: #050b14cc; }
 @media (max-width: 38rem) {
   .summary { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
   .metric, .plug-card { padding: .95rem; }
+  .button { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; }
+  dialog { max-height: calc(100dvh - 1rem); }
+  .detail-chart { height: 8rem; }
+}
+
+@media (max-width: 29rem) {
+  .dashboard { width: calc(100% - 1.25rem); }
+  .page-header .toolbar { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-header #refresh, .summary .metric:last-child { grid-column: 1 / -1; }
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

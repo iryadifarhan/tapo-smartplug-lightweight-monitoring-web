@@ -20,9 +20,13 @@ async def updates(socket: WebSocket) -> None:
         return
 
     await socket.accept()
+    credentials = socket.app.state.web_credentials
     previous: dict[str, PlugStatus] | None = None
     try:
         while True:
+            if credentials != socket.app.state.web_credentials:
+                await socket.close(code=1008)
+                return
             manager: SmartPlugManager = socket.app.state.plug_manager
             current = {status.plug_id: status for status in manager.list_statuses()}
             if previous is not None and current.keys() != previous.keys():

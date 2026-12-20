@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from time import monotonic
+from urllib.parse import SplitResult
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -16,11 +17,53 @@ from fastapi.staticfiles import StaticFiles
 from .api.endpoints import router
 from .api.websocket import router as websocket_router
 from .config_manager import ConfigurationError, ConfigurationManager
+from .energy_history import EnergyHistory
 from .logging_config import application_logging, get_log_file
+from .models import AppSettings
+from .notifications import WebhookNotifier
+from .scheduling import PlugScheduler
 from .smart_plug_manager import SmartPlugManager
+from .web_auth import BasicAuthMiddleware
 
 STATIC_DIR = Path(__file__).parent / "static"
 logger = logging.getLogger("src.main")
+
+
+async def run_monitor(
+    manager: SmartPlugManager,
+    settings: AppSettings,
+    history: EnergyHistory | None,
+    notifier: WebhookNotifier | None,
+) -> None:
+    async with asyncio.TaskGroup() as workers:
+        workers.create_task(manager.poll())
+        if settings.schedules:
+            scheduler = PlugScheduler(
+                manager, settings.schedules, settings.schedule_timezone
+            )
+            workers.create_task(scheduler.run())
+        if history is not None:
+            workers.create_task(history.collect(manager))
+        if notifier is not None:
+            workers.create_task(notifier.run())
+
+
+def start_monitor(
+    app: FastAPI,
+    manager: SmartPlugManager,
+    settings: AppSettings,
+    webhook: SplitResult | None,
+) -> None:
+    history = (
+        EnergyHistory(settings.data_directory) if settings.energy_history else None
+    )
+    notifier = WebhookNotifier(webhook) if webhook else None
+    if notifier is not None:
+        manager.set_status_listener(notifier.observe)
+    app.state.energy_history = history
+    app.state.poller = asyncio.create_task(
+        run_monitor(manager, settings, history, notifier)
+    )
 
 
 async def stop_monitor(manager: SmartPlugManager, poller: asyncio.Task[None]) -> None:
@@ -50,8 +93,9 @@ def create_app(configuration: ConfigurationManager | None = None) -> FastAPI:
             manager = config.create_plug_manager()
             app.state.started_at = monotonic()
             app.state.plug_manager = manager
+            app.state.web_credentials = config.web_credentials()
             app.state.control_attempts = {}
-            app.state.poller = asyncio.create_task(manager.poll())
+            start_monitor(app, manager, settings, config.webhook())
             logger.info(
                 "Monitor started with %d configured plugs", len(settings.smart_plugs)
             )
@@ -62,6 +106,7 @@ def create_app(configuration: ConfigurationManager | None = None) -> FastAPI:
                 logger.info("Monitor stopped")
 
     app = FastAPI(title="Smart Plug Web Monitor", lifespan=lifespan)
+    app.add_middleware(BasicAuthMiddleware)
 
     @app.middleware("http")
     async def log_request(
@@ -101,7 +146,8 @@ def create_app(configuration: ConfigurationManager | None = None) -> FastAPI:
             state = request.app.state
             await stop_monitor(state.plug_manager, state.poller)
             state.plug_manager = manager
-            state.poller = asyncio.create_task(manager.poll())
+            state.web_credentials = config.web_credentials()
+            start_monitor(request.app, manager, settings, config.webhook())
             state.control_attempts = {}
             logging.getLogger("src").setLevel(settings.log_level.upper())
             logger.info("Configuration reloaded")

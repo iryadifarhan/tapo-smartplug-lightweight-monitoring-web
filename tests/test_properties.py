@@ -121,3 +121,19 @@ def test_browser_matches_api_and_displays_control_feedback(browser_dashboard):
     desk.get_by_role("button", name="Turn off").click()
     expect(page.get_by_role("status").first).to_have_text("Simulated failure")
     expect(desk.locator(".state")).to_have_text("On")
+
+
+def test_dashboard_remains_operable_on_a_narrow_touch_screen(browser_dashboard):
+    page = browser_dashboard
+    page.set_viewport_size({"width": 320, "height": 550})
+    desk = page.locator('[data-plug-id="desk"]')
+    expect(desk).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth") == 320
+    assert desk.get_by_role("button", name="Turn on").bounding_box()["height"] >= 44
+    desk.get_by_role("button", name="View details").click()
+    dialog = page.get_by_role("dialog", name="Desk")
+    expect(dialog).to_be_visible()
+    assert dialog.bounding_box()["height"] <= 550
+    page.keyboard.press("Escape")
+    expect(dialog).not_to_be_visible()
+    expect(desk.get_by_role("button", name="View details")).to_be_focused()

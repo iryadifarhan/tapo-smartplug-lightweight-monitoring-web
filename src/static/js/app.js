@@ -103,8 +103,10 @@ function updateDetails(status) {
 
 async function openDetails(id) {
   selectedId = id;
+  byId("energy-history").hidden = true;
   details.showModal();
   updateDetails(statuses.get(id));
+  loadEnergyHistory(id);
   try {
     const status = await requestJSON(`/api/plugs/${encodeURIComponent(id)}/status`);
     if (selectedId === id) applyStatus(status);
@@ -113,6 +115,21 @@ async function openDetails(id) {
       details.close();
       showFeedback(error.message, true);
     }
+  }
+}
+
+async function loadEnergyHistory(id) {
+  const endpoint = `/api/plugs/${encodeURIComponent(id)}/energy`;
+  try {
+    const history = await requestJSON(endpoint);
+    if (selectedId !== id) return;
+    byId("energy-history").hidden = false;
+    byId("energy-download").href = `${endpoint}.csv`;
+    byId("energy-summary").textContent = history.sample_count
+      ? `Estimated ${reading(history.estimated_kwh, "kWh", 4)} · Average ${reading(history.average_watts, "W")} · Peak ${reading(history.peak_watts, "W")}`
+      : "No power samples recorded yet.";
+  } catch {
+    if (selectedId === id) byId("energy-history").hidden = true;
   }
 }
 

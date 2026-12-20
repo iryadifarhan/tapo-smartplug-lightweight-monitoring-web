@@ -3,15 +3,20 @@
 import asyncio
 import logging
 import os
-import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from time import monotonic
 
 from kasa import Credentials, Device, Discover, KasaException, Module
 
-from .models import DEFAULT_POLL_INTERVAL, ControlResult, PlugStatus, SmartPlug
+from .models import (
+    DEFAULT_POLL_INTERVAL,
+    ControlResult,
+    PlugStatus,
+    SmartPlug,
+    plugs_by_id,
+)
 
 logger = logging.getLogger(__name__)
 DEVICE_TIMEOUT = 5
@@ -48,6 +53,7 @@ class SmartPlugManager:
             raise ValueError("Polling interval must be greater than 0 and at most 10")
         self._polling_interval = polling_interval
         self._closed = False
+        self._status_listener: Callable[[PlugStatus], None] | None = None
         self._credentials = (
             credentials
             if credentials is not None
@@ -56,14 +62,7 @@ class SmartPlugManager:
             )
         )
         self._connections: dict[str, _PlugConnection] = {}
-        for plug in plugs:
-            name = plug.name.casefold()
-            base_id = re.sub(r"[\W_]+", "-", name).strip("-") or "plug"
-            plug_id = base_id
-            suffix = 2
-            while plug_id in self._connections:
-                plug_id = f"{base_id}-{suffix}"
-                suffix += 1
+        for plug_id, plug in plugs_by_id(plugs).items():
             status = PlugStatus(
                 plug_id=plug_id,
                 name=plug.name,
@@ -107,6 +106,18 @@ class SmartPlugManager:
         )
         connection.retry_at = monotonic() + connection.retry_delay
 
+    def set_status_listener(self, listener: Callable[[PlugStatus], None]) -> None:
+        self._status_listener = listener
+
+    def _publish_status(self, connection: _PlugConnection, status: PlugStatus) -> None:
+        previous = connection.status
+        connection.status = status
+        if self._status_listener and (
+            previous.connection_ok != status.connection_ok
+            or previous.is_on != status.is_on
+        ):
+            self._status_listener(status)
+
     def _store_status(self, connection: _PlugConnection, device: Device) -> None:
         voltage = current = total_energy = None
         energy = device.modules.get(Module.Energy)
@@ -124,7 +135,7 @@ class SmartPlugManager:
                     connection.plug_id,
                     type(error).__name__,
                 )
-        connection.status = replace(
+        status = replace(
             connection.status,
             is_on=device.is_on,
             power_watts=power if power is not None else 0.0,
@@ -134,6 +145,7 @@ class SmartPlugManager:
             last_update=datetime.now(UTC),
             connection_ok=True,
         )
+        self._publish_status(connection, status)
 
     async def get_status(self, plug_id: str) -> PlugStatus:
         """Read the cached status of a configured plug."""
@@ -227,7 +239,7 @@ class SmartPlugManager:
                 await self._mark_unavailable(connection, device)
                 raise PlugControlError(f"Could not turn smart plug {command}") from None
 
-            connection.status = replace(connection.status, is_on=is_on)
+            self._publish_status(connection, replace(connection.status, is_on=is_on))
             return ControlResult(plug_id, "on" if is_on else "off", is_on)
 
     async def _mark_unavailable(

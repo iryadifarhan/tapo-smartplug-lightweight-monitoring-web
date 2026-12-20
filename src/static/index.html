@@ -63,6 +63,13 @@
     </header>
     <dl id="detail-readings" class="readings detail-readings"></dl>
     <div class="detail-chart"><canvas id="detail-chart" role="img" aria-label="Recent power usage in watts"></canvas></div>
+    <section class="energy-history" id="energy-history" aria-labelledby="energy-title" hidden>
+      <div class="section-header">
+        <h3 id="energy-title">Energy history · 24 hours</h3>
+        <a id="energy-download" class="button">Download CSV</a>
+      </div>
+      <p id="energy-summary" class="muted"></p>
+    </section>
   </dialog>
   <dialog id="log-dialog" aria-labelledby="log-title">
     <header class="section-header">
