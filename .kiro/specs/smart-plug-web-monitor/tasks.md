@@ -20,15 +20,15 @@ This plan outlines the implementation tasks for building a lightweight web appli
   _Requirements: 2.1, 2.2, 2.3, 2.4_
 - [x] 2.3 Implement on/off control functions with per-command error propagation
   _Requirements: 3.1, 3.2, 3.3_
-- [ ] 2.4 Create mock smart plug simulator for unit and integration tests
+- [x] 2.4 Create mock smart plug simulator for unit and integration tests
   _Requirements: 7.1, 7.2_
 
 ### 3. Web API Development
-- [ ] 3.1 Set up FastAPI application structure with lifespan startup/shutdown hooks
+- [x] 3.1 Set up FastAPI application structure with lifespan startup/shutdown hooks
   _Requirements: 4.1, 4.2, 4.3_
-- [ ] 3.2 Implement REST API endpoints for plug status (`GET /api/plugs`, `GET /api/plugs/{id}/status`)
+- [x] 3.2 Implement REST API endpoints for plug status (`GET /api/plugs`, `GET /api/plugs/{id}/status`)
   _Requirements: 2.1, 2.2, 2.3, 4.2_
-- [ ] 3.3 Implement control API endpoint (`POST /api/plugs/{id}/control`) with error response
+- [x] 3.3 Implement control API endpoint (`POST /api/plugs/{id}/control`) with error response
   _Requirements: 3.1, 3.2, 3.3_
 - [ ] 3.4 Add WebSocket endpoint (`/ws/updates`) broadcasting plain JSON status messages
   _Requirements: 2.4, 4.4_
@@ -52,7 +52,7 @@ This plan outlines the implementation tasks for building a lightweight web appli
   _Requirements: 6.1, 6.2, 6.3, 6.4_
 - [x] 5.2 Wire `TAPO_USERNAME` / `TAPO_PASSWORD` from env into `SmartPlugManager`; ensure neither value is logged or returned by any API endpoint
   _Requirements: 1.4, 6.4_
-- [ ] 5.3 Add configuration validation with descriptive startup errors (e.g., missing credentials, invalid IP)
+- [x] 5.3 Add configuration validation with descriptive startup errors (e.g., missing credentials, invalid IP)
   _Requirements: 6.2, 7.4_
 
 ### 6. Dockerization

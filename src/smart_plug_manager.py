@@ -47,6 +47,7 @@ class SmartPlugManager:
         if not 0 < polling_interval <= DEFAULT_POLL_INTERVAL:
             raise ValueError("Polling interval must be greater than 0 and at most 10")
         self._polling_interval = polling_interval
+        self._closed = False
         self._credentials = (
             credentials
             if credentials is not None
@@ -89,7 +90,7 @@ class SmartPlugManager:
             return connection.plug if connection.device is not None else None
 
     async def _reconnect(self, connection: _PlugConnection) -> None:
-        if monotonic() < connection.retry_at:
+        if self._closed or monotonic() < connection.retry_at:
             return
         device = await self._open_device(connection)
         if device is None:
@@ -138,6 +139,10 @@ class SmartPlugManager:
         """Read the cached status of a configured plug."""
         return self._connections[plug_id].status
 
+    def list_statuses(self) -> list[PlugStatus]:
+        """Read one cached snapshot for each configured plug."""
+        return [connection.status for connection in self._connections.values()]
+
     async def refresh_all(self) -> dict[str, PlugStatus]:
         """Refresh configured plugs concurrently, respecting retry deadlines."""
         await asyncio.gather(
@@ -185,6 +190,8 @@ class SmartPlugManager:
         connection = self._connections[plug_id]
         is_on = command == "on"
         async with connection.lock:
+            if self._closed:
+                raise PlugControlError("Smart plug is unavailable")
             if connection.device is None:
                 await self._reconnect(connection)
             device = connection.device
@@ -251,6 +258,7 @@ class SmartPlugManager:
 
     async def close(self) -> None:
         """Release the connections owned by this manager."""
+        self._closed = True
         connections = self._connections.values()
         await asyncio.gather(*(self._close_one(c) for c in connections))
 

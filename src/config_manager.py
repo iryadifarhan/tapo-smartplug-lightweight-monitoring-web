@@ -1,6 +1,8 @@
 """Load and reload the Smart Plug Web Monitor configuration."""
 
 import os
+import re
+from ipaddress import IPv4Address
 from pathlib import Path
 
 import yaml
@@ -20,6 +22,7 @@ ENVIRONMENT_OVERRIDES = {
     "WEB_PORT": "web_port",
     "LOG_LEVEL": "log_level",
 }
+HOST_LABEL = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\Z")
 
 
 class ConfigurationError(ValueError):
@@ -65,16 +68,68 @@ class ConfigurationManager:
 
         try:
             settings = SETTINGS_ADAPTER.validate_python(values)
-        except ValidationError:
-            raise ConfigurationError("Invalid application settings") from None
+        except ValidationError as error:
+            field = ".".join(str(part) for part in error.errors()[0]["loc"])
+            raise ConfigurationError(f"Invalid application setting: {field}") from None
 
         credentials = Credentials(
             environment.get("TAPO_USERNAME") or "",
             environment.get("TAPO_PASSWORD") or "",
         )
+        self._validate(settings, credentials)
         snapshot = (settings, credentials)
         self._loaded = snapshot
         return snapshot
+
+    @staticmethod
+    def _validate(settings: AppSettings, credentials: Credentials) -> None:
+        if not 0 < settings.polling_interval <= 10:
+            raise ConfigurationError(
+                "polling_interval must be between 0 and 10 seconds (exclusive of 0)"
+            )
+        if not 1 <= settings.web_port <= 65535:
+            raise ConfigurationError("web_port must be between 1 and 65535")
+        if settings.log_level.upper() not in {
+            "DEBUG",
+            "INFO",
+            "WARNING",
+            "ERROR",
+            "CRITICAL",
+        }:
+            raise ConfigurationError(
+                "log_level must be DEBUG, INFO, WARNING, ERROR, or CRITICAL"
+            )
+
+        for index, plug in enumerate(settings.smart_plugs):
+            key = f"smart_plugs.{index}"
+            if not plug.name.strip():
+                raise ConfigurationError(f"{key}.name must not be blank")
+            if plug.type != "p115":
+                raise ConfigurationError(f"{key}.type must be p115")
+            if not ConfigurationManager._valid_host(plug.ip):
+                raise ConfigurationError(
+                    f"{key}.ip must be an IPv4 address or hostname"
+                )
+
+        if settings.smart_plugs and (
+            not credentials.username.strip() or not credentials.password
+        ):
+            raise ConfigurationError(
+                "Set TAPO_USERNAME and TAPO_PASSWORD for configured plugs"
+            )
+
+    @staticmethod
+    def _valid_host(host: str) -> bool:
+        try:
+            IPv4Address(host)
+            return True
+        except ValueError:
+            host = host.removesuffix(".")
+            return (
+                0 < len(host) <= 253
+                and not all(char.isdigit() or char == "." for char in host)
+                and all(HOST_LABEL.fullmatch(label) for label in host.split("."))
+            )
 
     def _load_yaml(self, config_file: str | Path | None) -> dict[str, object]:
         path = Path(config_file) if config_file else DEFAULT_CONFIG_FILE
