@@ -177,6 +177,10 @@ class SmartPlugManager:
                     "Status refresh failed for %s (%s)",
                     connection.plug_id,
                     type(error).__name__,
+                    extra={
+                        "plug_id": connection.plug_id,
+                        "error_type": type(error).__name__,
+                    },
                 )
                 await self._mark_unavailable(connection, device)
                 return
@@ -198,7 +202,12 @@ class SmartPlugManager:
             if device is None:
                 raise PlugControlError("Smart plug is unavailable")
 
-            logger.info("Sending %s command to %s", command, plug_id)
+            logger.info(
+                "Sending %s command to %s",
+                command,
+                plug_id,
+                extra={"plug_id": plug_id, "action": command},
+            )
             set_power = device.turn_on if is_on else device.turn_off
             try:
                 async with asyncio.timeout(DEVICE_TIMEOUT):
@@ -209,6 +218,11 @@ class SmartPlugManager:
                     command,
                     plug_id,
                     type(error).__name__,
+                    extra={
+                        "plug_id": plug_id,
+                        "action": command,
+                        "error_type": type(error).__name__,
+                    },
                 )
                 await self._mark_unavailable(connection, device)
                 raise PlugControlError(f"Could not turn smart plug {command}") from None
@@ -228,7 +242,11 @@ class SmartPlugManager:
             logger.warning("Missing Tapo credentials for %s", connection.plug_id)
             return None
 
-        logger.info("Connecting to %s", connection.plug_id)
+        logger.info(
+            "Connecting to %s",
+            connection.plug_id,
+            extra={"plug_id": connection.plug_id},
+        )
         device = None
         try:
             async with asyncio.timeout(DEVICE_TIMEOUT):
@@ -244,6 +262,10 @@ class SmartPlugManager:
                 "Connection failed for %s (%s)",
                 connection.plug_id,
                 type(error).__name__,
+                extra={
+                    "plug_id": connection.plug_id,
+                    "error_type": type(error).__name__,
+                },
             )
             if device is not None:
                 await self._disconnect(connection.plug_id, device)
@@ -253,7 +275,9 @@ class SmartPlugManager:
                 await self._disconnect(connection.plug_id, device)
             raise
 
-        logger.info("Connected to %s", connection.plug_id)
+        logger.info(
+            "Connected to %s", connection.plug_id, extra={"plug_id": connection.plug_id}
+        )
         return device
 
     async def close(self) -> None:

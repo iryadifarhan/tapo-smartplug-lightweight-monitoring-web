@@ -30,15 +30,15 @@ This plan outlines the implementation tasks for building a lightweight web appli
   _Requirements: 2.1, 2.2, 2.3, 4.2_
 - [x] 3.3 Implement control API endpoint (`POST /api/plugs/{id}/control`) with error response
   _Requirements: 3.1, 3.2, 3.3_
-- [ ] 3.4 Add WebSocket endpoint (`/ws/updates`) broadcasting plain JSON status messages
+- [x] 3.4 Add WebSocket endpoint (`/ws/updates`) broadcasting plain JSON status messages
   _Requirements: 2.4, 4.4_
-- [ ] 3.5 Create health check and diagnostics endpoint (`GET /api/health`)
+- [x] 3.5 Create health check and diagnostics endpoint (`GET /api/health`)
   _Requirements: 7.3, 7.4_
 
 ### 4. Frontend Development
-- [ ] 4.1 Create HTML/CSS dashboard layout with responsive grid
+- [x] 4.1 Create HTML/CSS dashboard layout with responsive grid
   _Requirements: 4.1, 4.2, 4.3_
-- [ ] 4.2 Implement JavaScript fetch layer for REST API communication
+- [x] 4.2 Implement JavaScript fetch layer for REST API communication
   _Requirements: 4.2, 4.3, 4.4_
 - [ ] 4.3 Add WebSocket client that parses incoming JSON and refreshes UI in real-time
   _Requirements: 2.4, 4.4_
@@ -66,7 +66,7 @@ This plan outlines the implementation tasks for building a lightweight web appli
   _Requirements: 5.1, 5.3_
 
 ### 7. Logging and Monitoring
-- [ ] 7.1 Implement structured logging throughout application
+- [x] 7.1 Implement structured logging throughout application
   _Requirements: 7.1, 7.2, 7.4_
 - [ ] 7.2 Add log rotation and file management
   _Requirements: 7.1_

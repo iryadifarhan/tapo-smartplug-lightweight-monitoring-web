@@ -19,11 +19,30 @@ class ControlRequest(BaseModel):
     action: Literal["on", "off"]
 
 
+class HealthStatus(BaseModel):
+    status: Literal["ok", "degraded"]
+    configured_plugs: int
+    connected_plugs: int
+    uptime_seconds: int
+
+
 async def get_manager(request: Request) -> SmartPlugManager:
     return request.app.state.plug_manager
 
 
 Manager = Annotated[SmartPlugManager, Depends(get_manager)]
+
+
+@router.get("/health")
+async def health(request: Request, manager: Manager) -> HealthStatus:
+    statuses = manager.list_statuses()
+    connected = sum(status.connection_ok for status in statuses)
+    return HealthStatus(
+        status="ok" if connected == len(statuses) else "degraded",
+        configured_plugs=len(statuses),
+        connected_plugs=connected,
+        uptime_seconds=int(monotonic() - request.app.state.started_at),
+    )
 
 
 @router.get("/plugs")

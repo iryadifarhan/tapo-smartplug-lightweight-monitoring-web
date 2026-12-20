@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Smart Plug Monitor</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <script type="module" src="/static/js/app.js"></script>
+</head>
+<body>
+  <main class="dashboard">
+    <header class="page-header">
+      <h1>Smart Plug Monitor</h1>
+      <div class="toolbar">
+        <button type="button" class="button" id="reload-config">Reload configuration</button>
+        <button type="button" class="button button-primary" id="refresh">Refresh</button>
+      </div>
+    </header>
+
+    <section class="summary" aria-label="Monitoring summary">
+      <div class="metric"><span>Connected devices</span><strong id="connected">—</strong></div>
+      <div class="metric"><span>Active devices</span><strong id="active">—</strong></div>
+      <div class="metric"><span>Total power</span><strong id="power-total">—</strong></div>
+    </section>
+
+    <section aria-labelledby="devices-title">
+      <div class="section-header">
+        <h2 id="devices-title">Devices</h2>
+        <span id="connection-status" class="label muted">Connecting…</span>
+      </div>
+      <p id="feedback" role="status" class="feedback" hidden></p>
+      <p id="empty" class="empty">Loading devices…</p>
+      <div class="cards" id="devices"></div>
+    </section>
+  </main>
+
+  <template id="plug-card">
+    <article class="plug-card">
+      <header class="section-header card-header">
+        <h3 class="plug-name"></h3>
+        <span class="state"></span>
+      </header>
+      <p class="plug-power"></p>
+      <dl class="readings">
+        <div><dt>Voltage</dt><dd class="plug-voltage"></dd></div>
+        <div><dt>Current</dt><dd class="plug-current"></dd></div>
+      </dl>
+      <button type="button" class="button details">View details</button>
+    </article>
+  </template>
+
+  <dialog id="plug-details" aria-labelledby="detail-title">
+    <header class="section-header">
+      <h2 id="detail-title"></h2>
+      <form method="dialog"><button class="button">Close</button></form>
+    </header>
+    <dl id="detail-readings" class="readings detail-readings"></dl>
+  </dialog>
+</body>
+</html>
