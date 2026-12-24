@@ -62,7 +62,7 @@ This plan outlines the implementation tasks for building a lightweight web appli
   _Requirements: 5.2, 5.3, 5.4_
 - [x] 6.3 Add `.gitignore` entry for `.env`; commit `.env.example` with placeholder values
   _Requirements: 6.4_
-- [ ] 6.4 Smoke-test Docker build and `docker-compose up` on the target ARM board
+- [x] 6.4 Smoke-test Docker build and `docker-compose up` on the target ARM board
   _Requirements: 5.1, 5.3_
 
 ### 7. Logging and Monitoring
@@ -80,7 +80,7 @@ This plan outlines the implementation tasks for building a lightweight web appli
   _Requirements: 2.1, 3.1, 3.2_
 - [x] 8.3 Create integration tests with mock plugs
   _Requirements: 2.4, 3.4_
-- [ ] 8.4 Test Docker deployment locally
+- [x] 8.4 Test Docker deployment locally
   _Requirements: 5.1, 5.2, 5.3_
 - [x] 8.5 Validate property tests from design correctness properties
   _Requirements: All correctness properties_
@@ -92,10 +92,11 @@ This plan outlines the implementation tasks for building a lightweight web appli
   _Requirements: 6.1, 6.3_
 - [x] 9.3 Create deployment guide for ARM systems
   _Requirements: 5.1, 5.2, 5.3_
-- [ ] 9.4 Test full deployment on ARM emulator or actual hardware
+- [x] 9.4 Test full deployment on ARM emulator or actual hardware
   _Requirements: 5.3_
 
 ### 10. Optional Enhancements
+- [x] 10.6 Confirm dashboard turn-off commands before sending them
 - [x]* 10.1 Add user authentication for web interface
 - [x]* 10.2 Implement ON/OFF scheduling for smart plugs (deferred from initial release)
 - [x]* 10.3 Add energy usage statistics, history, and CSV export

@@ -56,6 +56,14 @@
     </article>
   </template>
 
+  <dialog id="confirm-off" aria-labelledby="confirm-off-title" aria-describedby="confirm-off-message">
+    <h2 id="confirm-off-title">Turn off plug?</h2>
+    <p id="confirm-off-message"></p>
+    <form method="dialog" class="toolbar confirm-actions">
+      <button class="button" value="cancel" autofocus>Cancel</button>
+      <button class="button button-primary" value="confirm">Turn off</button>
+    </form>
+  </dialog>
   <dialog id="plug-details" aria-labelledby="detail-title">
     <header class="section-header">
       <h2 id="detail-title"></h2>

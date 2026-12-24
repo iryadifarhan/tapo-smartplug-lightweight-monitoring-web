@@ -76,6 +76,8 @@ dd { font-weight: 630; overflow-wrap: anywhere; }
 .empty, .feedback { color: var(--muted); margin-bottom: 1rem; }
 dialog { width: min(30rem, 100% - 2rem); color: inherit; max-height: calc(100% - 2rem); }
 dialog::backdrop { background: #050b14cc; }
+.confirm-actions { margin-top: 1rem; }
+#confirm-off-message { margin-top: .75rem; overflow-wrap: anywhere; }
 #log-dialog { width: min(47rem, 100% - 2rem); }
 .log-list { margin: 0; padding: 0; list-style: none; }
 .log-list li { padding: .55rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }

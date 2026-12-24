@@ -119,6 +119,12 @@ def test_browser_matches_api_and_displays_control_feedback(browser_dashboard):
         lambda route: route.fulfill(status=500, json={"detail": "Simulated failure"}),
     )
     desk.get_by_role("button", name="Turn off").click()
+    confirmation = page.get_by_role("dialog", name="Turn off plug?")
+    expect(confirmation).to_contain_text("Turn off Desk?")
+    confirmation.get_by_role("button", name="Cancel").click()
+    expect(desk.locator(".state")).to_have_text("On")
+    desk.get_by_role("button", name="Turn off").click()
+    confirmation.get_by_role("button", name="Turn off").click()
     expect(page.get_by_role("status").first).to_have_text("Simulated failure")
     expect(desk.locator(".state")).to_have_text("On")
 

@@ -186,9 +186,21 @@ async function reloadConfiguration() {
 }
 
 async function controlPlug(id) {
-  const status = statuses.get(id);
+  let status = statuses.get(id);
   if (!status?.connection_ok || pendingCommands.has(id)) return;
   const action = status.is_on ? "off" : "on";
+  if (action === "off") {
+    const dialog = byId("confirm-off");
+    if (dialog.open) return;
+    byId("confirm-off-message").textContent = `Turn off ${status.name}?`;
+    dialog.returnValue = "cancel";
+    const confirmed = await new Promise((resolve) => {
+      dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), { once: true });
+      dialog.showModal();
+    });
+    status = statuses.get(id);
+    if (!confirmed || !status?.connection_ok || !status.is_on || pendingCommands.has(id)) return;
+  }
   pendingCommands.set(id, action);
   updateCard(status);
   showFeedback();
