@@ -20,6 +20,7 @@ from .api.websocket import router as websocket_router
 from .config_manager import ConfigurationError, ConfigurationManager
 from .electricity_tariff import TariffStore
 from .energy_history import EnergyHistory
+from .imported_energy import ImportedEnergyStore
 from .logging_config import application_logging, get_log_file
 from .models import AppSettings
 from .notifications import WebhookNotifier
@@ -98,6 +99,7 @@ def create_app(configuration: ConfigurationManager | None = None) -> FastAPI:
             app.state.web_credentials = config.web_credentials()
             app.state.control_attempts = {}
             app.state.tariff_store = TariffStore()
+            app.state.imported_energy_store = ImportedEnergyStore()
             app.state.estimate_scan_lock = Lock()
             start_monitor(app, manager, settings, config.webhook())
             logger.info(

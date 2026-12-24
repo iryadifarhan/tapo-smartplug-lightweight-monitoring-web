@@ -124,6 +124,7 @@ export function setupElectricity(requestJSON) {
       coverageLabel.textContent = `${formatDuration(data.covered_seconds)} of ${formatDuration(duration)}`;
     }
     const messages = [];
+    if (data.imported_seconds > 0) messages.push(`Includes ${formatDuration(data.imported_seconds)} of imported energy history.`);
     if (data.data_status === "partial") messages.push("Partial coverage. Missing intervals are excluded.");
     if (data.data_status === "insufficient_data") messages.push("More recorded readings are needed in this period.");
     if (data.data_status === "history_disabled") {

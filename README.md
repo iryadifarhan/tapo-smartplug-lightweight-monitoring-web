@@ -84,6 +84,27 @@ Set `energy_history: true` in YAML or `ENERGY_HISTORY=true` in the environment t
 
 **View details** shows estimated energy, average power, and peak power over 24 hours, with a **Download CSV** link. The API provides `/api/plugs/{id}/energy` and `/api/plugs/{id}/energy.csv`; both accept an `hours` query parameter. Energy is estimated from adjacent readings; long gaps contribute no energy estimate.
 
+### Backfill electricity cost history
+
+Copy the `Penggunaan Energi .xls` export to the Armbian host. Get the target plug ID from `/api/plugs` and use the IANA time zone in which the export was created. The workbook has no plug ID or time-zone offset. `Asia/Jakarta` below is an example for an export made in WIB.
+
+From the project directory on Armbian, rebuild the service and preview the import:
+
+```sh
+docker compose up --build -d
+plug_id='your-plug-id'
+export_timezone='Asia/Jakarta'
+workbook='./Penggunaan Energi .xls'
+
+docker compose run --rm --no-deps -T smart-plug-monitor \
+  python -m src.import_energy --plug-id "$plug_id" --timezone "$export_timezone" \
+  --dry-run - < "$workbook"
+```
+
+Check the plug, time zone, date range, and kWh total. Run the same command without `--dry-run` to save the import. A second run with the same export reports zero new or updated totals. Open **View details** for the plug and refresh the electricity cost estimate. Imported totals use the dashboard's current tariff and show up in the rolling Daily, Weekly, or Monthly view when the full source interval fits. Older totals are stored on the NAS, with the dashboard showing up to the last 30 days.
+
+The importer uses hourly kWh from `Hari` and daily kWh from `Bulan`. Where the hourly rows cover a daily interval, they provide the finer-grained totals. The `Tahun` sheet summarizes the same usage and is skipped. An import bucket takes precedence over overlapping live samples in the cost estimate. The original power history and its CSV export stay separate. Imported totals remain available when live recording is disabled. The database is stored at `/mnt/nas/smart-plug/data/imported-energy.sqlite3`.
+
 ### Webhook notifications
 
 Set `WEBHOOK_URL` in `.env` or the process environment, then reload configuration. The monitor sends a JSON `POST` for observed on/off changes. The payload contains `event` (`plug_state_changed`), `plug_id`, `name`, `is_on`, and a UTC `timestamp`. Initial readings establish the baseline. Delivery is best effort, and failures appear in Activity log. Use HTTPS for destinations outside the trusted LAN.

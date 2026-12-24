@@ -57,4 +57,12 @@ The Smart Plug Web Monitor shall estimate electricity cost in Indonesian rupiah 
 
 4.3 The feature SHALL reuse the existing power history and optional collection setting. Existing live monitoring, plug controls, scheduling, notifications, history statistics, and CSV export SHALL keep their current interfaces and behavior, including the existing seven-day history query limit.
 
-4.4 The feature SHALL run on the existing Armbian aarch64 Docker Compose service with its `128m` memory limit. Persistent feature data SHALL stay on `/mnt/nas` in deployment. The implementation SHALL use the existing stack and Python and browser standard libraries.
+4.4 The feature SHALL run on the existing Armbian aarch64 Docker Compose service with its `128m` memory limit. Persistent feature data SHALL stay on `/mnt/nas` in deployment. Live cost estimation SHALL use the existing stack and Python and browser standard libraries.
+
+### Requirement 5: Import exported kWh history
+
+5.1 The application SHALL provide an Armbian CLI for the `Penggunaan Energi .xls` export. The command SHALL require an existing plug ID and the source time zone, and provide a dry run showing the source coverage and kWh totals.
+
+5.2 A successful import SHALL persist validated hourly and daily kWh buckets on the NAS. Re-importing the same workbook SHALL preserve totals. Imports SHALL use the same time zone for a given plug.
+
+5.3 The cost view SHALL use imported intervals that fit inside the selected rolling window and apply the current tariff. Where imports overlap one another or live samples, each interval SHALL contribute once. The view SHALL identify imported coverage, including when live recording is disabled. Hourly and daily imports SHALL leave the existing power history and CSV export independent.

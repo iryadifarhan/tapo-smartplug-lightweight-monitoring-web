@@ -36,6 +36,13 @@ Verify one numbered task at a time on Armbian. Record the observed results and c
   - [ ] Confirm the tariff and CSV history survive `docker compose restart smart-plug-monitor` and `docker compose up --build -d --force-recreate`. Use **Reload configuration** and check the tariff again.
   - [ ] Confirm live status and CSV downloads. Where a safe test load is available, verify normal plug control. Restore the intended tariff and history settings and record any checks that could not be exercised.
 
+- [ ] **5. Backfill cost estimates from an XLS energy export.** _Requirements 5.1–5.3._
+
+  - [x] Implement the Armbian CLI, NAS storage, and overlap handling for cost estimates.
+  - [ ] Follow the README dry run with the real `Penggunaan Energi .xls`. For the Dec 24, 2026 export, expect `168` hourly rows, `85` daily rows, and `2.228070` kWh across the workbook after removing sheet overlap.
+  - [ ] Import with the correct plug ID and export time zone. Repeat the import and confirm zero changes. Try the `Daya .xls` workbook and confirm it is rejected.
+  - [ ] For a period that includes the export, compare the reported `imported_seconds` and kWh with the included source rows. Check the other plug's history, policy for live overlap, and the current tariff. Confirm the legacy power CSV stays available and the imported estimate persists after restart.
+
 ## Armbian host commands
 
 Run from the project directory on the Armbian device, using its existing Docker installation. Check the architecture and NAS mount before building. Keep the existing configuration, history, and logs in place.

@@ -2,9 +2,10 @@
 
 import csv
 import logging
+import sqlite3
 from collections import deque
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from time import monotonic
 from typing import Annotated, Literal
 
@@ -162,15 +163,19 @@ def _estimate_from_storage(
 ) -> ElectricityEstimate:
     tariff = read_tariff(store)
     history: EnergyHistory | None = request.app.state.energy_history
-    if history is None:
-        return calculate_estimate(None, plug_id, period, window_end, tariff)
-
     scan_lock = request.app.state.estimate_scan_lock
     if not scan_lock.acquire(blocking=False):
         raise HTTPException(503, detail="An estimate is loading. Try again shortly.")
     try:
-        return calculate_estimate(history, plug_id, period, window_end, tariff)
-    except (OSError, UnicodeError, csv.Error) as error:
+        return calculate_estimate(
+            history,
+            plug_id,
+            period,
+            window_end,
+            tariff,
+            request.app.state.imported_energy_store,
+        )
+    except (OSError, csv.Error, sqlite3.Error, ValueError, InvalidOperation) as error:
         logger.warning("Unable to read estimate history (%s)", type(error).__name__)
         raise HTTPException(
             503, detail="Recorded usage is unavailable. Try again."

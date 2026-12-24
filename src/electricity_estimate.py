@@ -1,5 +1,6 @@
-"""Estimate electricity costs over rolling windows of recorded power samples."""
+"""Estimate costs from recorded power samples and imported kWh totals."""
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -7,6 +8,7 @@ from math import isfinite
 from typing import Literal
 
 from .energy_history import MAX_SAMPLE_GAP, RETENTION_DAYS, EnergyHistory
+from .imported_energy import EnergyBucket, ImportedEnergyStore
 
 EstimatePeriod = Literal["daily", "weekly", "monthly"]
 DataStatus = Literal["history_disabled", "insufficient_data", "partial", "available"]
@@ -27,6 +29,7 @@ class ElectricityEstimate:
     energy_kwh: float | None = None
     tariff_idr_per_kwh: str | None = None
     estimated_cost_idr: int | None = None
+    imported_seconds: float = 0
 
 
 def _parse_power(value: str) -> Decimal | None:
@@ -43,33 +46,17 @@ def _parse_power(value: str) -> Decimal | None:
     return power
 
 
-def calculate_estimate(
-    history: EnergyHistory | None,
+def _power_intervals(
+    history: EnergyHistory,
     plug_id: str,
-    period: EstimatePeriod,
+    window_start: datetime,
     window_end: datetime,
-    tariff: Decimal | None,
-) -> ElectricityEstimate:
-    window_start = window_end - timedelta(hours=_PERIOD_HOURS[period])
-    tariff_text = format(tariff, ".2f") if tariff is not None else None
-    if history is None:
-        return ElectricityEstimate(
-            period,
-            window_start,
-            window_end,
-            "history_disabled",
-            tariff_idr_per_kwh=tariff_text,
-        )
-
+) -> Iterator[tuple[datetime, datetime, Decimal]]:
     lookback_start = window_start - _GAP
     oldest_day = window_end.date() - timedelta(days=RETENTION_DAYS)
     first_day = max(lookback_start.date(), oldest_day)
     last_timestamp = None
     previous_power = None
-    coverage_start = coverage_end = None
-    partial = False
-    covered_microseconds = 0
-    watt_microseconds = Decimal(0)
 
     for raw_timestamp, raw_power in history.power_rows(
         plug_id, first_day, window_end.date()
@@ -95,15 +82,80 @@ def calculate_estimate(
         ):
             continue
 
-        start = max(previous_timestamp, window_start)
-        microseconds = (stamp - start) // _MICROSECOND
+        yield max(previous_timestamp, window_start), stamp, earlier_power
+
+
+def _usage_intervals(
+    power: Iterator[tuple[datetime, datetime, Decimal]],
+    imported: list[EnergyBucket],
+) -> Iterator[tuple[datetime, datetime, Decimal, bool]]:
+    buckets = iter(imported)
+    upcoming = next(buckets, None)
+    imported_through = None
+    for start, end, watts in power:
+        if imported_through is not None:
+            start = max(start, imported_through)
+        while upcoming is not None and upcoming.start < end:
+            if start < upcoming.start:
+                yield start, upcoming.start, watts, False
+            yield upcoming.start, upcoming.end, upcoming.kwh, True
+            imported_through = upcoming.end
+            start = max(start, imported_through)
+            upcoming = next(buckets, None)
+        if start < end:
+            yield start, end, watts, False
+
+    if upcoming is not None:
+        yield upcoming.start, upcoming.end, upcoming.kwh, True
+    for bucket in buckets:
+        yield bucket.start, bucket.end, bucket.kwh, True
+
+
+def calculate_estimate(
+    history: EnergyHistory | None,
+    plug_id: str,
+    period: EstimatePeriod,
+    window_end: datetime,
+    tariff: Decimal | None,
+    imported_store: ImportedEnergyStore | None = None,
+) -> ElectricityEstimate:
+    window_start = window_end - timedelta(hours=_PERIOD_HOURS[period])
+    tariff_text = format(tariff, ".2f") if tariff is not None else None
+    imported = (
+        imported_store.for_window(plug_id, window_start, window_end)
+        if imported_store is not None else []
+    )
+    if history is None and not imported:
+        return ElectricityEstimate(
+            period,
+            window_start,
+            window_end,
+            "history_disabled",
+            tariff_idr_per_kwh=tariff_text,
+        )
+
+    power = (
+        _power_intervals(history, plug_id, window_start, window_end)
+        if history is not None else iter(())
+    )
+    coverage_start = coverage_end = None
+    partial = False
+    covered_microseconds = 0
+    imported_microseconds = 0
+    watt_microseconds = Decimal(0)
+    for start, end, amount, is_imported in _usage_intervals(power, imported):
+        microseconds = (end - start) // _MICROSECOND
         covered_microseconds += microseconds
-        watt_microseconds += earlier_power * microseconds
+        if is_imported:
+            imported_microseconds += microseconds
+            watt_microseconds += amount * _WATT_MICROSECONDS_PER_KWH
+        else:
+            watt_microseconds += amount * microseconds
         if coverage_start is None:
             coverage_start = start
         if coverage_end is not None and start > coverage_end:
             partial = True
-        coverage_end = stamp
+        coverage_end = end
 
     if coverage_start is None or coverage_end is None:
         return ElectricityEstimate(
@@ -133,4 +185,5 @@ def calculate_estimate(
         energy_kwh=float(energy_kwh),
         tariff_idr_per_kwh=tariff_text,
         estimated_cost_idr=estimated_cost,
+        imported_seconds=imported_microseconds / _MICROSECONDS_PER_SECOND,
     )
