@@ -16,7 +16,8 @@ from .smart_plug_manager import SmartPlugManager
 
 logger = logging.getLogger(__name__)
 DEFAULT_DATA_DIRECTORY = Path(__file__).resolve().parent.parent / "data"
-RETENTION_DAYS = 7
+MAX_HISTORY_HOURS = 168
+RETENTION_DAYS = 31
 MAX_SAMPLE_GAP = 20
 
 
@@ -90,31 +91,31 @@ class EnergyHistory:
                 path.unlink(missing_ok=True)
         self._pruned_on = today
 
-    def _samples(self, plug_id: str, since: datetime) -> Iterator[PowerSample]:
-        day = since.date()
-        today = datetime.now(UTC).date()
-        while day <= today:
+    def power_rows(
+        self, plug_id: str, first_day: date, last_day: date
+    ) -> Iterator[tuple[str, str]]:
+        day = first_day
+        while day <= last_day:
             path = self._path(day)
             day += timedelta(days=1)
             try:
                 with path.open(encoding="utf-8", newline="") as stream:
                     for row in csv.reader(stream):
-                        if len(row) != 3 or row[1] != plug_id:
-                            continue
-                        try:
-                            timestamp, power = datetime.fromisoformat(row[0]), float(
-                                row[2]
-                            )
-                        except ValueError:
-                            continue
-                        if (
-                            timestamp.tzinfo is not None
-                            and timestamp >= since
-                            and isfinite(power)
-                        ):
-                            yield PowerSample(timestamp, power)
+                        if len(row) == 3 and row[1] == plug_id:
+                            yield row[0], row[2]
             except FileNotFoundError:
                 continue
+
+    def _samples(self, plug_id: str, since: datetime) -> Iterator[PowerSample]:
+        today = datetime.now(UTC).date()
+        for raw_timestamp, raw_power in self.power_rows(plug_id, since.date(), today):
+            try:
+                timestamp = datetime.fromisoformat(raw_timestamp)
+                power = float(raw_power)
+            except ValueError:
+                continue
+            if timestamp.tzinfo is not None and timestamp >= since and isfinite(power):
+                yield PowerSample(timestamp, power)
 
     def statistics(self, plug_id: str, hours: int) -> EnergyStatistics:
         since = datetime.now(UTC) - timedelta(hours=hours)

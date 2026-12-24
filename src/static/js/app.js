@@ -1,4 +1,5 @@
 import { drawPower, forgetPower, rememberPower } from "./charts.js";
+import { setupElectricity } from "./electricity.js";
 
 const byId = (id) => document.getElementById(id);
 const devices = byId("devices");
@@ -107,6 +108,7 @@ async function openDetails(id) {
   details.showModal();
   updateDetails(statuses.get(id));
   loadEnergyHistory(id);
+  electricity.open(id);
   try {
     const status = await requestJSON(`/api/plugs/${encodeURIComponent(id)}/status`);
     if (selectedId === id) applyStatus(status);
@@ -281,7 +283,11 @@ function connectUpdates() {
   });
 }
 
-details.addEventListener("close", () => { selectedId = null; });
+const electricity = setupElectricity(requestJSON);
+details.addEventListener("close", () => {
+  selectedId = null;
+  electricity.close();
+});
 refreshButton.addEventListener("click", refresh);
 reloadButton.addEventListener("click", reloadConfiguration);
 byId("open-logs").addEventListener("click", () => {

@@ -26,6 +26,20 @@
       <div class="metric"><span>Total power</span><strong id="power-total">—</strong></div>
     </section>
 
+    <section class="tariff-panel" aria-labelledby="tariff-title">
+      <h2 id="tariff-title">Electricity tariff</h2>
+      <form id="tariff-form" class="toolbar" novalidate>
+        <label for="tariff-input">Tariff (Rp/kWh)</label>
+        <input type="text" id="tariff-input" class="field" inputmode="decimal"
+          autocomplete="off" aria-describedby="tariff-hint" required>
+        <button type="submit" class="button" id="save-tariff">Save tariff</button>
+        <button type="button" class="button" id="retry-tariff" hidden>Retry loading tariff</button>
+      </form>
+      <p id="tariff-hint" class="muted">Enter your tariff, for example 1500,50. Uses the current tariff for all recorded usage.</p>
+      <p id="saved-tariff" class="muted">Loading saved tariff…</p>
+      <p id="tariff-feedback" role="status" class="feedback" hidden></p>
+    </section>
+
     <section aria-labelledby="devices-title">
       <div class="section-header">
         <h2 id="devices-title">Devices</h2>
@@ -77,6 +91,28 @@
         <a id="energy-download" class="button">Download CSV</a>
       </div>
       <p id="energy-summary" class="muted"></p>
+    </section>
+    <section class="electricity-estimate" aria-labelledby="estimate-title">
+      <h3 id="estimate-title">Electricity cost estimate</h3>
+      <div class="toolbar">
+        <label for="estimate-period">Period</label>
+        <select id="estimate-period" class="field">
+          <option value="daily">Daily · Last 24 hours</option>
+          <option value="weekly">Weekly · Last 7 days</option>
+          <option value="monthly">Monthly · Last 30 days</option>
+        </select>
+        <button type="button" class="button" id="refresh-estimate">Refresh estimate</button>
+      </div>
+      <p id="estimate-window" class="muted"></p>
+      <dl class="readings">
+        <div><dt>Recorded energy</dt><dd id="estimate-energy">—</dd></div>
+        <div><dt>Applied tariff</dt><dd id="estimate-tariff">—</dd></div>
+        <div><dt>Estimated cost</dt><dd id="estimate-cost">—</dd></div>
+        <div><dt>Recorded coverage</dt><dd id="estimate-coverage">—</dd></div>
+      </dl>
+      <p id="estimate-feedback" role="status" class="feedback" hidden></p>
+      <p class="muted">Uses the current tariff for all recorded usage.</p>
+      <p class="muted">Estimate for this plug's recorded usage. Your utility issues the official bill. Taxes and fixed charges are excluded.</p>
     </section>
   </dialog>
   <dialog id="log-dialog" aria-labelledby="log-title">

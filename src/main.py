@@ -5,6 +5,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
+from threading import Lock
 from time import monotonic
 from urllib.parse import SplitResult
 
@@ -17,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from .api.endpoints import router
 from .api.websocket import router as websocket_router
 from .config_manager import ConfigurationError, ConfigurationManager
+from .electricity_tariff import TariffStore
 from .energy_history import EnergyHistory
 from .logging_config import application_logging, get_log_file
 from .models import AppSettings
@@ -95,6 +97,8 @@ def create_app(configuration: ConfigurationManager | None = None) -> FastAPI:
             app.state.plug_manager = manager
             app.state.web_credentials = config.web_credentials()
             app.state.control_attempts = {}
+            app.state.tariff_store = TariffStore()
+            app.state.estimate_scan_lock = Lock()
             start_monitor(app, manager, settings, config.webhook())
             logger.info(
                 "Monitor started with %d configured plugs", len(settings.smart_plugs)

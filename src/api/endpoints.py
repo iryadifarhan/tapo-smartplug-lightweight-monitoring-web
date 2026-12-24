@@ -1,26 +1,46 @@
 """REST endpoints for monitoring and controlling configured plugs."""
 
+import csv
+import logging
 from collections import deque
+from datetime import UTC, datetime
+from decimal import Decimal
 from time import monotonic
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, StrictStr
 
-from ..energy_history import RETENTION_DAYS, EnergyHistory, EnergyStatistics
+from ..electricity_estimate import (
+    ElectricityEstimate,
+    EstimatePeriod,
+    calculate_estimate,
+)
+from ..electricity_tariff import TariffStorageError, TariffStore, parse_tariff
+from ..energy_history import MAX_HISTORY_HOURS, EnergyHistory, EnergyStatistics
 from ..logging_config import recent_logs
 from ..models import ControlResult, PlugStatus
 from ..smart_plug_manager import PlugControlError, SmartPlugManager
 
 router = APIRouter(prefix="/api")
+logger = logging.getLogger(__name__)
 CONTROL_WINDOW_SECONDS = 10
 MAX_CONTROL_ATTEMPTS = 5
 
 
 class ControlRequest(BaseModel):
     action: Literal["on", "off"]
+
+
+class TariffUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tariff_idr_per_kwh: StrictStr
+
+
+class TariffResponse(BaseModel):
+    tariff_idr_per_kwh: str | None
 
 
 class HealthStatus(BaseModel):
@@ -35,7 +55,7 @@ async def get_manager(request: Request) -> SmartPlugManager:
 
 
 Manager = Annotated[SmartPlugManager, Depends(get_manager)]
-HistoryHours = Annotated[int, Query(ge=1, le=RETENTION_DAYS * 24)]
+HistoryHours = Annotated[int, Query(ge=1, le=MAX_HISTORY_HOURS)]
 
 
 def get_history(request: Request) -> EnergyHistory:
@@ -46,6 +66,53 @@ def get_history(request: Request) -> EnergyHistory:
 
 
 History = Annotated[EnergyHistory, Depends(get_history)]
+
+
+def get_tariff_store(request: Request) -> TariffStore:
+    return request.app.state.tariff_store
+
+
+Tariffs = Annotated[TariffStore, Depends(get_tariff_store)]
+
+
+def read_tariff(store: TariffStore) -> Decimal | None:
+    try:
+        return store.read()
+    except TariffStorageError as error:
+        logger.warning(
+            "Unable to read saved tariff (%s)", type(error.__cause__).__name__
+        )
+        raise HTTPException(
+            503, detail="Saved tariff is unavailable. Try again."
+        ) from None
+
+
+@router.get("/electricity/tariff")
+def get_tariff(store: Tariffs, response: Response) -> TariffResponse:
+    rate = read_tariff(store)
+    response.headers["Cache-Control"] = "no-store"
+    return TariffResponse(
+        tariff_idr_per_kwh=format(rate, ".2f") if rate is not None else None
+    )
+
+
+@router.post("/electricity/tariff")
+def update_tariff(
+    body: TariffUpdate, store: Tariffs, response: Response
+) -> TariffResponse:
+    try:
+        rate = parse_tariff(body.tariff_idr_per_kwh)
+    except ValueError as error:
+        raise HTTPException(400, detail=str(error)) from None
+    try:
+        store.write(rate)
+    except TariffStorageError as error:
+        logger.warning("Unable to save tariff (%s)", type(error.__cause__).__name__)
+        raise HTTPException(
+            503, detail="Tariff could not be saved. Try again."
+        ) from None
+    response.headers["Cache-Control"] = "no-store"
+    return TariffResponse(tariff_idr_per_kwh=format(rate, ".2f"))
 
 
 @router.get("/health")
@@ -84,6 +151,50 @@ async def energy_statistics(
 ) -> EnergyStatistics:
     await plug_status(plug_id, manager)
     return await run_in_threadpool(history.statistics, plug_id, hours)
+
+
+def _estimate_from_storage(
+    request: Request,
+    plug_id: str,
+    period: EstimatePeriod,
+    window_end: datetime,
+    store: TariffStore,
+) -> ElectricityEstimate:
+    tariff = read_tariff(store)
+    history: EnergyHistory | None = request.app.state.energy_history
+    if history is None:
+        return calculate_estimate(None, plug_id, period, window_end, tariff)
+
+    scan_lock = request.app.state.estimate_scan_lock
+    if not scan_lock.acquire(blocking=False):
+        raise HTTPException(503, detail="An estimate is loading. Try again shortly.")
+    try:
+        return calculate_estimate(history, plug_id, period, window_end, tariff)
+    except (OSError, UnicodeError, csv.Error) as error:
+        logger.warning("Unable to read estimate history (%s)", type(error).__name__)
+        raise HTTPException(
+            503, detail="Recorded usage is unavailable. Try again."
+        ) from None
+    finally:
+        scan_lock.release()
+
+
+@router.get("/plugs/{plug_id}/electricity-estimate")
+async def electricity_estimate(
+    plug_id: str,
+    request: Request,
+    response: Response,
+    manager: Manager,
+    store: Tariffs,
+    period: EstimatePeriod = "daily",
+) -> ElectricityEstimate:
+    await plug_status(plug_id, manager)
+    window_end = datetime.now(UTC)
+    estimate = await run_in_threadpool(
+        _estimate_from_storage, request, plug_id, period, window_end, store
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return estimate
 
 
 @router.get("/plugs/{plug_id}/energy.csv")
