@@ -47,6 +47,7 @@ export function setupElectricity(requestJSON) {
   let tariffRevision = 0;
   let inputEdited = false;
   let plugId = null;
+  let active = false;
   let estimateRevision = 0;
   let pendingEstimate = null;
   let loadingEstimate = false;
@@ -98,7 +99,7 @@ export function setupElectricity(requestJSON) {
       showSavedTariff(data.tariff_idr_per_kwh);
       retryTariff.hidden = true;
       feedback(tariffFeedback, "Tariff saved.");
-      if (plugId !== null) queueEstimate();
+      if (active) queueEstimate();
     } catch (error) {
       const message = error instanceof TypeError ? "Could not reach the monitor. Try saving again." : error.message;
       feedback(tariffFeedback, message, true);
@@ -121,16 +122,16 @@ export function setupElectricity(requestJSON) {
     if (data.estimated_cost_idr !== null) costLabel.textContent = costFormat.format(data.estimated_cost_idr);
     if (data.data_status !== "history_disabled") {
       const duration = (end - start) / 1000;
-      coverageLabel.textContent = `${formatDuration(data.covered_seconds)} of ${formatDuration(duration)}`;
+      coverageLabel.textContent = `Covered ${formatDuration(data.covered_seconds)}, including ${formatDuration(data.imported_seconds || 0)} imported; uncovered ${formatDuration(Math.max(0, duration - data.covered_seconds))}.`;
     }
     const messages = [];
-    if (data.imported_seconds > 0) messages.push(`Includes ${formatDuration(data.imported_seconds)} of imported energy history.`);
-    if (data.data_status === "partial") messages.push("Partial coverage. Missing intervals are excluded.");
-    if (data.data_status === "insufficient_data") messages.push("More recorded readings are needed in this period.");
+    if (data.imported_seconds > 0) messages.push("Includes imported usage");
+    if (data.data_status === "partial") messages.push("Partial data");
+    if (data.data_status === "insufficient_data") messages.push("No usable readings yet. Try a longer period or refresh after more readings.");
     if (data.data_status === "history_disabled") {
-      messages.push("Energy history is off. Enable energy_history: true or ENERGY_HISTORY=true to record readings.");
+      messages.push("Recording is off. Enable energy history to collect readings.");
     }
-    if (data.tariff_idr_per_kwh === null) messages.push("Set an electricity tariff on the dashboard to estimate cost.");
+    if (data.tariff_idr_per_kwh === null) messages.push("Set a tariff on the dashboard.");
     feedback(estimateFeedback, messages.join(" "));
   }
 
@@ -146,7 +147,7 @@ export function setupElectricity(requestJSON) {
           const data = await requestJSON(path);
           if (next.revision === estimateRevision) renderEstimate(data);
         } catch (error) {
-          if (next.revision === estimateRevision) feedback(estimateFeedback, error.message, true);
+          if (next.revision === estimateRevision) { feedback(estimateFeedback, "Couldn’t load estimate. Retry shortly.", true); refreshEstimate.textContent = "Retry"; }
         }
       }
     } finally {
@@ -156,13 +157,13 @@ export function setupElectricity(requestJSON) {
   }
 
   function queueEstimate() {
-    if (plugId === null) return;
-    pendingEstimate = { plugId, period: period.value, revision: ++estimateRevision };
+    if (plugId === null || !active) return;
+    pendingEstimate = { plugId, period: period.querySelector("input:checked").value, revision: ++estimateRevision };
     windowLabel.textContent = "";
     for (const label of [energyLabel, tariffLabel, costLabel, coverageLabel]) {
       label.textContent = unavailable;
     }
-    refreshEstimate.disabled = true;
+    refreshEstimate.textContent = "Refresh estimate";
     feedback(estimateFeedback, "Loading estimate…");
     loadEstimates();
   }
@@ -180,10 +181,14 @@ export function setupElectricity(requestJSON) {
   return {
     open(id) {
       plugId = id;
-      period.value = "daily";
-      queueEstimate();
+      active = false;
+      period.querySelector("[value=daily]").checked = true;
+      byId("estimate-about").open = false;
     },
+    enter() { active = true; queueEstimate(); },
+    leave() { active = false; pendingEstimate = null; estimateRevision += 1; },
     close() {
+      active = false;
       plugId = null;
       pendingEstimate = null;
       estimateRevision += 1;

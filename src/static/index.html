@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (() => { let choice; try { choice = localStorage.getItem("smart-plug-theme"); } catch {} document.documentElement.dataset.theme = ["light", "dark"].includes(choice) ? choice : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); })();
+  </script>
   <title>Smart Plug Monitor</title>
   <link rel="stylesheet" href="/static/css/style.css">
   <script defer src="/static/vendor/chart.umd.min.js"></script>
@@ -14,6 +17,7 @@
     <header class="page-header">
       <h1>Smart Plug Monitor</h1>
       <div class="toolbar">
+        <label class="theme-toggle">Light / Dark <input type="checkbox" id="theme-toggle" aria-label="Light / Dark"> <span id="theme-label"></span></label>
         <button type="button" class="button" id="open-logs">Activity log</button>
         <button type="button" class="button" id="reload-config">Reload configuration</button>
         <button type="button" class="button button-primary" id="refresh">Refresh</button>
@@ -42,7 +46,7 @@
 
     <section aria-labelledby="devices-title">
       <div class="section-header">
-        <h2 id="devices-title">Devices</h2>
+        <h2 id="devices-title" tabindex="-1">Devices</h2>
         <span id="connection-status" class="label muted">Connecting…</span>
       </div>
       <p id="feedback" role="status" class="feedback" hidden></p>
@@ -79,41 +83,51 @@
     </form>
   </dialog>
   <dialog id="plug-details" aria-labelledby="detail-title">
-    <header class="section-header">
-      <h2 id="detail-title"></h2>
-      <form method="dialog"><button class="button">Close</button></form>
+    <header class="detail-header">
+      <div class="detail-title-row"><h2 id="detail-title"></h2>
+      <button type="button" id="energy-download" class="button" aria-label="Export power CSV" aria-describedby="export-description" aria-disabled="true"><span aria-hidden="true">↓</span></button>
+      <form method="dialog"><button class="button">Close</button></form></div>
+      <p id="export-description" class="muted">Last 24 hours of recorded power. Imported usage excluded.</p>
+      <p id="export-status" role="status" class="muted">Checking export…</p>
+      <button type="button" id="retry-export" class="button" hidden>Retry export check</button>
     </header>
+    <div class="detail-tabs" role="tablist" aria-label="Plug details">
+      <button class="button" id="tab-live" role="tab" aria-selected="true" aria-controls="panel-live" tabindex="0">Live</button>
+      <button class="button" id="tab-consumption" role="tab" aria-selected="false" aria-controls="panel-consumption" tabindex="-1">Consumption</button>
+      <button class="button" id="tab-device" role="tab" aria-selected="false" aria-controls="panel-device" tabindex="-1">Device</button>
+    </div>
+    <div class="detail-scroll">
+    <section id="panel-live" role="tabpanel" aria-labelledby="tab-live" tabindex="0">
     <dl id="detail-readings" class="readings detail-readings"></dl>
     <div class="detail-chart"><canvas id="detail-chart" role="img" aria-label="Recent power usage in watts"></canvas></div>
-    <section class="energy-history" id="energy-history" aria-labelledby="energy-title" hidden>
-      <div class="section-header">
-        <h3 id="energy-title">Energy history · 24 hours</h3>
-        <a id="energy-download" class="button">Download CSV</a>
-      </div>
-      <p id="energy-summary" class="muted"></p>
+    <p id="chart-summary" class="muted"></p>
+    <p id="detail-error" role="status" hidden>Couldn’t update status. <button type="button" class="button" id="retry-status">Retry</button></p>
     </section>
+    <section id="panel-consumption" role="tabpanel" aria-labelledby="tab-consumption" tabindex="0" hidden>
     <section class="electricity-estimate" aria-labelledby="estimate-title">
-      <h3 id="estimate-title">Electricity cost estimate</h3>
-      <div class="toolbar">
-        <label for="estimate-period">Period</label>
-        <select id="estimate-period" class="field">
-          <option value="daily">Daily · Last 24 hours</option>
-          <option value="weekly">Weekly · Last 7 days</option>
-          <option value="monthly">Monthly · Last 30 days</option>
-        </select>
-        <button type="button" class="button" id="refresh-estimate">Refresh estimate</button>
-      </div>
+      <h3 id="estimate-title">Consumption</h3>
+      <fieldset id="estimate-period" class="periods"><legend>Period</legend>
+        <label><input type="radio" name="estimate-period" value="daily" checked> Day</label>
+        <label><input type="radio" name="estimate-period" value="weekly"> Week</label>
+        <label><input type="radio" name="estimate-period" value="monthly"> Month</label>
+      </fieldset>
+      <button type="button" class="button" id="refresh-estimate">Refresh estimate</button>
       <p id="estimate-window" class="muted"></p>
       <dl class="readings">
-        <div><dt>Recorded energy</dt><dd id="estimate-energy">—</dd></div>
+        <div><dt>Est. cost</dt><dd id="estimate-cost">—</dd></div>
+        <div><dt>Energy used</dt><dd id="estimate-energy">—</dd></div>
         <div><dt>Applied tariff</dt><dd id="estimate-tariff">—</dd></div>
-        <div><dt>Estimated cost</dt><dd id="estimate-cost">—</dd></div>
-        <div><dt>Recorded coverage</dt><dd id="estimate-coverage">—</dd></div>
       </dl>
       <p id="estimate-feedback" role="status" class="feedback" hidden></p>
-      <p class="muted">Uses the current tariff for all recorded usage.</p>
-      <p class="muted">Estimate for this plug's recorded usage. Your utility issues the official bill. Taxes and fixed charges are excluded.</p>
+      <p class="muted">Your utility issues the official bill.</p>
+      <details id="estimate-about"><summary>About this estimate</summary>
+        <p id="estimate-coverage"></p>
+        <p>Gaps, imported buckets outside the window, unmonitored use, taxes and fixed charges are excluded. Saving a new tariff reprices all included recorded and imported usage. Enable energy_history: true or ENERGY_HISTORY=true to record power.</p>
+      </details>
     </section>
+    </section>
+    <section id="panel-device" role="tabpanel" aria-labelledby="tab-device" tabindex="0" hidden><dl class="readings" id="device-readings"></dl></section>
+    </div>
   </dialog>
   <dialog id="log-dialog" aria-labelledby="log-title">
     <header class="section-header">

@@ -3,7 +3,7 @@ const maximumSamples = 30;
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 export function rememberPower(status) {
-  if (!status.connection_ok || !Number.isFinite(status.power_watts)) return;
+  if (!status.connection_ok || status.power_available === false || !Number.isFinite(status.power_watts)) return;
   const time = Date.parse(status.last_update);
   if (!Number.isFinite(time)) return;
   const series = samples.get(status.plug_id) ?? [];
@@ -28,6 +28,7 @@ export function drawPower(canvas, plugId, detailed = false) {
     return;
   }
 
+  const colors = chartColors();
   new Chart(canvas, {
     type: "line",
     data: {
@@ -35,7 +36,7 @@ export function drawPower(canvas, plugId, detailed = false) {
       datasets: [{
         label: "Power (W)",
         data: values,
-        borderColor: "#66e3c0",
+        borderColor: colors.line,
         borderWidth: 2,
         pointRadius: (point) => point.dataset.data.length === 1 ? 2 : 0,
       }],
@@ -47,8 +48,8 @@ export function drawPower(canvas, plugId, detailed = false) {
       events: detailed ? undefined : [],
       plugins: { legend: { display: false } },
       scales: {
-        x: { display: detailed, ticks: { color: "#a8b9ca", maxTicksLimit: 4 } },
-        y: { display: detailed, beginAtZero: true, ticks: { color: "#a8b9ca" } },
+        x: { display: detailed, grid: { color: colors.border }, ticks: { color: colors.text, maxTicksLimit: 4 } },
+        y: { display: detailed, beginAtZero: true, grid: { color: colors.border }, ticks: { color: colors.text } },
       },
     },
   });
@@ -57,4 +58,25 @@ export function drawPower(canvas, plugId, detailed = false) {
 export function forgetPower(canvas, plugId) {
   globalThis.Chart?.getChart(canvas)?.destroy();
   samples.delete(plugId);
+}
+
+export function powerSummary(id) {
+  const series = samples.get(id) ?? [];
+  return series.length ? `${series.length} recent power samples; latest ${series.at(-1).watts} W.` : "Waiting for power readings.";
+}
+
+function chartColors() {
+  const css = getComputedStyle(document.documentElement);
+  return { line: css.getPropertyValue("--chart").trim(), text: css.getPropertyValue("--muted").trim(), border: css.getPropertyValue("--border").trim() };
+}
+export function recolorCharts() {
+  const colors = chartColors();
+  for (const chart of Object.values(globalThis.Chart?.instances ?? {})) {
+    chart.data.datasets[0].borderColor = colors.line;
+    for (const scale of Object.values(chart.options.scales)) {
+      scale.ticks.color = colors.text;
+      scale.grid = { ...(scale.grid || {}), color: colors.border };
+    }
+    chart.update("none");
+  }
 }
