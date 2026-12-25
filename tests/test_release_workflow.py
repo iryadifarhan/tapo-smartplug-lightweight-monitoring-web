@@ -64,3 +64,43 @@ def test_release_rejects_invalid_inputs_before_publication(release, monkeypatch,
     with pytest.raises(RuntimeError):
         release.main()
     assert not any(args[:4] == ("docker", "buildx", "imagetools", "create") for args in calls)
+
+
+def test_release_retry_completes_missing_release(release, monkeypatch):
+    digest = "sha256:" + "1" * 64
+    calls = []
+
+    def fake_gh(*args):
+        if "/pulls" in args[1]:
+            return [pull()]
+        return {"workflow_runs": [{
+            "head_sha": "dev-sha", "conclusion": "success", "id": 7,
+            "run_attempt": 1, "html_url": "https://example.com/run/7",
+        }]}
+
+    def fake_command(*args, **kwargs):
+        calls.append(args)
+        if args[:3] == ("git", "rev-list", "--parents"):
+            return SimpleNamespace(stdout="main-sha parent dev-sha", returncode=0)
+        if args[:2] == ("git", "rev-parse"):
+            return SimpleNamespace(stdout="same", returncode=0)
+        if args[:3] == ("gh", "run", "download"):
+            directory = Path(args[args.index("--dir") + 1])
+            (directory / "candidate-evidence.json").write_text(json.dumps({
+                "sha": "dev-sha", "candidate": f"{release.PACKAGE}:dev-dev-sha",
+                "digest": digest, "run_id": "7", "run_attempt": "1",
+            }))
+        elif args[:2] == ("gh", "api"):
+            return SimpleNamespace(stdout=json.dumps({"object": {"type": "commit", "sha": "main-sha"}}), returncode=0)
+        elif args[:3] == ("gh", "release", "view"):
+            return SimpleNamespace(stdout="", stderr="release not found", returncode=1)
+        elif args[:3] != ("gh", "release", "create"):
+            raise AssertionError(f"Unexpected command: {args}")
+        return SimpleNamespace(stdout="", stderr="", returncode=0)
+
+    monkeypatch.setattr(release, "gh_json", fake_gh)
+    monkeypatch.setattr(release, "command", fake_command)
+    monkeypatch.setattr(release, "manifest_digest", lambda ref: digest)
+    release.main()
+    assert any(args[:3] == ("gh", "release", "create") for args in calls)
+    assert not any(args[:4] == ("docker", "buildx", "imagetools", "create") for args in calls)
