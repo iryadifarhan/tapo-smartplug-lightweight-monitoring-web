@@ -12,7 +12,7 @@ Execute one numbered task at a time. Check it off after its acceptance checks pa
   - Push to `dev` and verify the Python and Chromium checks execute, the build reports `linux/arm64`, and the container responds at `/api/health`. Verify the same run records the source SHA, remote digest, and run identifiers and publishes an anonymously pullable candidate.
   - Exercise a failing test or failed smoke check for a fresh SHA and confirm GHCR receives no candidate for it. Confirm the CI workflow triggers only on `dev` pushes.
 
-- [ ] **3. Add versioned releases on `main`.** Configure the main branch ruleset, the manual release workflow, and digest promotion. _Requirements 2.1–2.4._
+- [x] **3. Add versioned releases on `main`.** Configure the main branch ruleset, the manual release workflow, and digest promotion. _Requirements 2.1–2.4._
 
   - Merge a same-repository `dev` → `main` PR using a regular merge commit. Dispatch a version on `main`. Verify the GHCR version digest equals the candidate digest, the Git tag points to the verified merge, and the release notes contain the evidence and pull reference.
   - Verify rejection before publication for an invalid version or ref, missing or mismatched CI evidence, an unsupported merge, a different tree, or a conflicting version. Use controlled cases for merge conditions blocked by the branch ruleset.

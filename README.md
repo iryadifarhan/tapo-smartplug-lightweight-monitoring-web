@@ -88,10 +88,10 @@ Set `energy_history: true` in YAML or `ENERGY_HISTORY=true` in the environment t
 
 Copy the `Penggunaan Energi .xls` export to the Armbian host. Get the target plug ID from `/api/plugs` and use the IANA time zone in which the export was created. The workbook has no plug ID or time-zone offset. `Asia/Jakarta` below is an example for an export made in WIB.
 
-From the project directory on Armbian, rebuild the service and preview the import:
+From the project directory on Armbian, start the released service and preview the import:
 
 ```sh
-docker compose up --build -d
+docker compose up -d --no-build
 plug_id='your-plug-id'
 export_timezone='Asia/Jakarta'
 workbook='./Penggunaan Energi .xls'
@@ -125,13 +125,8 @@ The browser test can also use an installed Microsoft Edge. The device tests use 
 
 Install Docker Engine and Compose v2. With the NAS mounted at `/mnt/nas`, prepare `smart-plug/config`, `smart-plug/data`, and `smart-plug/logs` under that mount. Make data and logs writable by container UID/GID `10001:10001`. Copy `config/settings.yaml` to the NAS config directory and supply your Tapo credentials in the project’s `.env`.
 
-```sh
-docker compose config --quiet
-docker compose up -d --build
-docker compose ps
-curl --fail http://localhost:8080/api/health
-```
+Select a digest from the GitHub Release and follow the [Armbian deployment guide](DEPLOYMENT.md) to pull it, start the service, and verify health.
 
 Compose exposes port 8080, caps container memory at 128 MiB, and rotates Docker logs at three files of 10 MB each. The image uses the same Dockerfile on ARM64 and x86-64.
 
-See the [Armbian deployment guide](DEPLOYMENT.md) for the full NAS setup, smoke checks, and update procedure.
+The deployment guide includes the NAS setup, smoke checks, and rollback procedure.

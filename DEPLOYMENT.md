@@ -28,11 +28,18 @@ fi
 
 Set `TAPO_USERNAME` and `TAPO_PASSWORD` in `.env`. Edit `/mnt/nas/smart-plug/config/settings.yaml` with the plugs’ LAN IP addresses or hostnames. The monitor reads configuration from the NAS bind mount.
 
-## Build, run, and verify
+## Pull, run, and verify
+
+Copy the runtime Compose file and `scripts/deploy-release.sh` from the release checkout to the existing project directory. Before the first cutover, save the previous Compose file outside that directory and retain its `smart-plug-monitor:local` image. Select the digest reference from the GitHub Release notes and run the update script from the project directory. It checks the NAS, pulls the image, waits for health, and saves `APP_IMAGE_REF` in `.env`. It restores the previous running image if recreation or the health check fails.
+
+```sh
+sh scripts/deploy-release.sh 'ghcr.io/iryadifarhan/tapo-smartplug-lightweight-monitoring-web@sha256:<release-digest>'
+```
+
+On a first cutover with no previous running image, recover with the saved Compose file and local image. Confirm the NAS is mounted, then run `docker compose --project-directory "$PWD" -f <saved-compose-file> up -d --no-build` from the original project directory. Check the service health and logs before trying the release again.
 
 ```sh
 docker compose config --quiet
-docker compose up -d --build
 docker compose ps
 curl --fail http://localhost:8080/api/health
 curl --fail http://localhost:8080/api/plugs
@@ -51,10 +58,10 @@ docker image inspect --format '{{.Os}}/{{.Architecture}}' smart-plug-monitor:arm
 
 ## Update
 
-After updating the source checkout, rebuild the image and inspect the new container. The bind mounts retain the NAS settings, data, and application log files.
+Select the new digest from its GitHub Release and use the same script. The bind mounts retain the NAS settings, data, and application log files.
 
 ```sh
-docker compose up -d --build
+sh scripts/deploy-release.sh 'ghcr.io/iryadifarhan/tapo-smartplug-lightweight-monitoring-web@sha256:<release-digest>'
 docker compose ps
 curl --fail http://localhost:8080/api/health
 ```
