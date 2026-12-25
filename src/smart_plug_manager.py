@@ -2,10 +2,13 @@
 
 import asyncio
 import logging
+import inspect
+import ipaddress
+import math
 import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from time import monotonic
 
 from kasa import Credentials, Device, Discover, KasaException, Module
@@ -73,6 +76,7 @@ class SmartPlugManager:
                 total_energy=None,
                 last_update=datetime.now(UTC),
                 connection_ok=False,
+                configured_address=plug.ip,
             )
             self._connections[plug_id] = _PlugConnection(plug, status)
 
@@ -135,14 +139,36 @@ class SmartPlugManager:
                     connection.plug_id,
                     type(error).__name__,
                 )
+        power_available = isinstance(power, (int, float)) and math.isfinite(power)
+        now = datetime.now(UTC)
+        info = getattr(device, "_info", None)
+        info = info if isinstance(info, dict) else {}
+        ssid = None
+        if isinstance(info.get("ssid"), str) and info["ssid"].strip():
+            try:
+                candidate = device.ssid
+                if isinstance(candidate, str) and candidate.strip() and candidate.lower() not in {"unknown", "none"}:
+                    ssid = candidate
+            except (AttributeError, KasaException, ValueError, TypeError):
+                pass
+        on_since = None
+        elapsed = info.get("on_time")
+        if device.is_on and isinstance(elapsed, (int, float)) and math.isfinite(elapsed) and elapsed >= 0:
+            try:
+                on_since = now - timedelta(seconds=elapsed)
+            except (OverflowError, ValueError):
+                pass
         status = replace(
             connection.status,
             is_on=device.is_on,
-            power_watts=power if power is not None else 0.0,
+            power_watts=power if power_available else 0.0,
+            power_available=power_available,
             voltage=voltage,
             current=current,
             total_energy=total_energy,
-            last_update=datetime.now(UTC),
+            last_update=now,
+            wifi_ssid=ssid,
+            relay_on_since=on_since,
             connection_ok=True,
         )
         self._publish_status(connection, status)
@@ -239,7 +265,7 @@ class SmartPlugManager:
                 await self._mark_unavailable(connection, device)
                 raise PlugControlError(f"Could not turn smart plug {command}") from None
 
-            self._publish_status(connection, replace(connection.status, is_on=is_on))
+            self._publish_status(connection, replace(connection.status, is_on=is_on, relay_on_since=None))
             return ControlResult(plug_id, "on" if is_on else "off", is_on)
 
     async def _mark_unavailable(
@@ -260,11 +286,20 @@ class SmartPlugManager:
             extra={"plug_id": connection.plug_id},
         )
         device = None
+        reported_ip = None
+        async def discovered_raw(response):
+            nonlocal reported_ip
+            try:
+                value = response.get("result", {}).get("ip")
+                reported_ip = str(ipaddress.ip_address(value))
+            except (AttributeError, TypeError, ValueError):
+                pass
         try:
             async with asyncio.timeout(DEVICE_TIMEOUT):
-                device = await Discover.discover_single(
-                    connection.plug.ip, credentials=self._credentials
-                )
+                kwargs = {"credentials": self._credentials}
+                if "on_discovered_raw" in inspect.signature(Discover.discover_single).parameters:
+                    kwargs["on_discovered_raw"] = discovered_raw
+                device = await Discover.discover_single(connection.plug.ip, **kwargs)
                 if device is None:
                     raise KasaException("Device did not respond to discovery")
                 # Discovery selects the protocol. The update authenticates.
@@ -287,6 +322,7 @@ class SmartPlugManager:
                 await self._disconnect(connection.plug_id, device)
             raise
 
+        connection.status = replace(connection.status, reported_ip=reported_ip)
         logger.info(
             "Connected to %s", connection.plug_id, extra={"plug_id": connection.plug_id}
         )

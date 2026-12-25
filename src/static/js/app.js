@@ -1,4 +1,4 @@
-import { drawPower, forgetPower, rememberPower } from "./charts.js";
+import { drawPower, forgetPower, rememberPower, powerSummary, recolorCharts } from "./charts.js";
 import { setupElectricity } from "./electricity.js";
 
 const byId = (id) => document.getElementById(id);
@@ -14,6 +14,43 @@ const statuses = new Map();
 const cards = new Map();
 const pendingCommands = new Map();
 let selectedId = null;
+let detailSession = 0;
+let statusRevision = 0;
+let detailTimer = null;
+let detailTrigger = null;
+const lastSeen = new Map();
+const tabs = [...document.querySelectorAll('.detail-tabs [role="tab"]')];
+function activateTab(tab) {
+  for (const item of tabs) {
+    const selected = item === tab;
+    item.setAttribute("aria-selected", String(selected));
+    item.tabIndex = selected ? 0 : -1;
+    byId(item.getAttribute("aria-controls")).hidden = !selected;
+  }
+  document.querySelector(".detail-scroll").scrollTop = 0;
+  if (selectedId) { if (tab.id === "tab-consumption") electricity.enter(); else electricity.leave(); }
+  if (tab.id === "tab-live" && selectedId) drawPower(byId("detail-chart"), selectedId, true);
+}
+for (const tab of tabs) tab.addEventListener("click", () => activateTab(tab));
+byId("tab-live").parentElement.addEventListener("keydown", (event) => {
+  const index = tabs.indexOf(document.activeElement);
+  if (index < 0) return;
+  let next;
+  if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+  else if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
+  else if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = tabs.length - 1;
+  else return;
+  event.preventDefault();
+  for (const tab of tabs) tab.tabIndex = -1;
+  tabs[next].tabIndex = 0;
+  tabs[next].focus();
+});
+byId("tab-live").parentElement.addEventListener("focusout", (event) => {
+  if (!event.currentTarget.contains(event.relatedTarget)) {
+    for (const tab of tabs) tab.tabIndex = tab.getAttribute("aria-selected") === "true" ? 0 : -1;
+  }
+});
 let socket = null;
 let reconnectTimer = null;
 let fallbackTimer = null;
@@ -25,7 +62,9 @@ async function requestJSON(path, options) {
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const message = typeof data?.detail === "string" ? data.detail : `Request failed (${response.status}).`;
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -80,14 +119,18 @@ function updateSummary() {
 }
 
 function updateDetails(status) {
-  const timestamp = new Date(status.last_update);
+  if (!status) return;
+  const timestamp = status.connection_ok ? Date.parse(status.last_update) : lastSeen.get(status.plug_id);
+  const valid = Number.isFinite(timestamp);
+  const stale = status.connection_ok && (!valid || Date.now() - timestamp > 25000);
+  const freshness = valid ? `${stale || !status.connection_ok ? "Last reported" : "Updated"} ${new Date(timestamp).toLocaleString()}${stale ? " · Status stale" : ""}` : "Waiting for readings";
   const metrics = [
-    ["Connection", status.connection_ok ? "Connected" : "Offline"],
-    ["Power", reading(status.connection_ok ? status.power_watts : null, "W")],
+    ["Connection", status.connection_ok ? (stale ? "Connected · Status stale" : "Connected") : "Offline"],
+    ["Relay", status.connection_ok ? `${status.is_on ? "On" : "Off"}${stale ? " · Last known" : ""}` : "Unknown"],
+    ["Power", reading(status.connection_ok && status.power_available !== false ? status.power_watts : null, "W")],
     ["Voltage", reading(status.connection_ok ? status.voltage : null, "V")],
     ["Current", reading(status.connection_ok ? status.current : null, "A", 3)],
-    ["Total energy", reading(status.connection_ok ? status.total_energy : null, "kWh", 3)],
-    ["Last update", Number.isNaN(timestamp.getTime()) ? "—" : timestamp.toLocaleString()],
+    ["Reading freshness", freshness],
   ];
   byId("detail-title").textContent = status.name;
   byId("detail-readings").replaceChildren(...metrics.map(([label, value]) => {
@@ -99,43 +142,74 @@ function updateDetails(status) {
     row.append(title, detail);
     return row;
   }));
-  drawPower(byId("detail-chart"), status.plug_id, true);
+  const age = Date.parse(status.last_update) - Date.parse(status.relay_on_since);
+  const duration = !status.connection_ok || stale ? "Duration unavailable" : !status.is_on ? "Relay off" : Number.isFinite(age) && age >= 0 ? `${Math.floor(age / 3600000)} h ${Math.floor(age / 60000) % 60} min ${Math.floor(age / 1000) % 60} s` : "Duration unavailable";
+  const deviceValues = [["Configured address", status.configured_address || "Unavailable"], ["Reported IP", status.reported_ip || "Not reported"], ["Wi-Fi network", status.wifi_ssid || "Not reported"], ["Relay on for", duration]];
+  byId("device-readings").replaceChildren(...deviceValues.map(([label, value], index) => {
+    const row = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = label; dd.textContent = `${value}${(index === 1 || index === 2) && value !== "Not reported" && (!status.connection_ok || stale) ? " · Last reported" : ""}`;
+    row.append(dt, dd); return row;
+  }));
+  byId("chart-summary").textContent = `${powerSummary(status.plug_id)}${!status.connection_ok || stale ? " Previous readings shown." : ""}`;
+  if (!byId("panel-live").hidden) drawPower(byId("detail-chart"), status.plug_id, true);
+}
+
+async function refreshDetail() {
+  const id = selectedId, session = detailSession, revision = statusRevision;
+  if (!id) return;
+  try {
+    const status = await requestJSON(`/api/plugs/${encodeURIComponent(id)}/status`);
+    if (session === detailSession && selectedId === id && revision === statusRevision) applyStatus(status);
+    if (session === detailSession) byId("detail-error").hidden = true;
+  } catch (error) {
+    if (session === detailSession && error.status === 404) details.close();
+    else if (session === detailSession) byId("detail-error").hidden = false;
+  }
 }
 
 async function openDetails(id) {
+  detailTrigger = document.activeElement;
+  detailSession++;
   selectedId = id;
-  byId("energy-history").hidden = true;
-  details.showModal();
-  updateDetails(statuses.get(id));
-  loadEnergyHistory(id);
   electricity.open(id);
-  try {
-    const status = await requestJSON(`/api/plugs/${encodeURIComponent(id)}/status`);
-    if (selectedId === id) applyStatus(status);
-  } catch (error) {
-    if (selectedId === id) {
-      details.close();
-      showFeedback(error.message, true);
-    }
-  }
+  activateTab(byId("tab-live"));
+  byId("detail-error").hidden = true;
+  details.showModal();
+  byId("tab-live").focus();
+  updateDetails(statuses.get(id));
+  detailTimer = setInterval(() => updateDetails(statuses.get(selectedId)), 5000);
+  refreshDetail();
+  probeExport();
 }
 
-async function loadEnergyHistory(id) {
-  const endpoint = `/api/plugs/${encodeURIComponent(id)}/energy`;
+
+let exportUrl = null;
+let exportRevision = 0;
+async function probeExport() {
+  const id = selectedId, session = detailSession, revision = ++exportRevision;
+  exportUrl = null;
+  byId("energy-download").setAttribute("aria-disabled", "true");
+  byId("retry-export").hidden = true;
+  byId("export-status").textContent = "Checking export…";
   try {
-    const history = await requestJSON(endpoint);
-    if (selectedId !== id) return;
-    byId("energy-history").hidden = false;
-    byId("energy-download").href = `${endpoint}.csv`;
-    byId("energy-summary").textContent = history.sample_count
-      ? `Estimated ${reading(history.estimated_kwh, "kWh", 4)} · Average ${reading(history.average_watts, "W")} · Peak ${reading(history.peak_watts, "W")}`
-      : "No power samples recorded yet.";
-  } catch {
-    if (selectedId === id) byId("energy-history").hidden = true;
+    const history = await requestJSON(`/api/plugs/${encodeURIComponent(id)}/energy?hours=24`);
+    if (session !== detailSession || id !== selectedId || revision !== exportRevision) return;
+    exportUrl = `/api/plugs/${encodeURIComponent(id)}/energy.csv?hours=24`;
+    byId("energy-download").setAttribute("aria-disabled", "false");
+    byId("export-status").textContent = history.sample_count ? "" : "No power samples in the last 24 hours.";
+  } catch (error) {
+    if (session !== detailSession || id !== selectedId || revision !== exportRevision) return;
+    const disabled = error.status === 404 && error.message === "Energy history is disabled";
+    byId("export-status").textContent = disabled ? "Recording is off." : "Export unavailable.";
+    byId("retry-export").hidden = disabled;
   }
 }
+byId("energy-download").addEventListener("click", () => { if (exportUrl && selectedId) window.location.assign(exportUrl); });
+byId("retry-export").addEventListener("click", probeExport);
 
 function applyStatus(status) {
+  statusRevision++;
+  if (status.connection_ok && Number.isFinite(Date.parse(status.last_update))) lastSeen.set(status.plug_id, Date.parse(status.last_update));
   statuses.set(status.plug_id, status);
   rememberPower(status);
   updateCard(status);
@@ -150,6 +224,7 @@ async function loadDevices() {
     if (ids.has(id)) continue;
     cards.delete(id);
     statuses.delete(id);
+    lastSeen.delete(id);
     forgetPower(card.querySelector("canvas"), id);
     card.remove();
     if (selectedId === id) details.close();
@@ -174,11 +249,22 @@ async function refresh() {
   }
 }
 
+function resetConfigurationCache() {
+  for (const [id, card] of cards) {
+    forgetPower(card.querySelector("canvas"), id);
+    card.remove();
+  }
+  cards.clear(); statuses.clear(); lastSeen.clear();
+  if (details.open) details.close();
+}
+
 async function reloadConfiguration() {
   reloadButton.disabled = true;
   try {
     await requestJSON("/api/config/reload", { method: "POST" });
+    resetConfigurationCache();
     await loadDevices();
+    if (selectedId) probeExport();
     showFeedback("Configuration reloaded.");
   } catch (error) {
     showFeedback(error.message, true);
@@ -268,7 +354,7 @@ function connectUpdates() {
     } catch {
       return;
     }
-    if (data?.event === "configuration_changed") refresh();
+    if (data?.event === "configuration_changed") { resetConfigurationCache(); refresh(); }
     else if (typeof data?.plug_id === "string") applyStatus(data);
   });
   connection.addEventListener("close", () => {
@@ -286,8 +372,16 @@ function connectUpdates() {
 const electricity = setupElectricity(requestJSON);
 details.addEventListener("close", () => {
   selectedId = null;
+  detailSession++;
+  exportUrl = null;
+  exportRevision++;
+  clearInterval(detailTimer);
+  detailTimer = null;
   electricity.close();
+  (detailTrigger?.isConnected ? detailTrigger : byId("devices-title")).focus();
 });
+byId("retry-status").addEventListener("click", refreshDetail);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && selectedId) updateDetails(statuses.get(selectedId)); });
 refreshButton.addEventListener("click", refresh);
 reloadButton.addEventListener("click", reloadConfiguration);
 byId("open-logs").addEventListener("click", () => {
@@ -310,3 +404,22 @@ window.addEventListener("pageshow", (event) => {
 });
 refresh();
 connectUpdates();
+
+const themeToggle = byId("theme-toggle");
+const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+let explicitTheme = false;
+try { explicitTheme = ["light", "dark"].includes(localStorage.getItem("smart-plug-theme")); } catch {}
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  themeToggle.checked = theme === "dark";
+  byId("theme-label").textContent = theme === "dark" ? "Dark" : "Light";
+  recolorCharts();
+}
+themeToggle.addEventListener("change", () => {
+  const theme = themeToggle.checked ? "dark" : "light";
+  explicitTheme = true;
+  try { localStorage.setItem("smart-plug-theme", theme); } catch {}
+  applyTheme(theme);
+});
+systemTheme.addEventListener("change", (event) => { if (!explicitTheme) applyTheme(event.matches ? "dark" : "light"); });
+applyTheme(document.documentElement.dataset.theme);

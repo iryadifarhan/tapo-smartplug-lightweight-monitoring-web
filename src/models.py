@@ -62,6 +62,11 @@ class PlugStatus:
     total_energy: float | None
     last_update: datetime
     connection_ok: bool
+    power_available: bool | None = None
+    configured_address: str | None = None
+    reported_ip: str | None = None
+    wifi_ssid: str | None = None
+    relay_on_since: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
