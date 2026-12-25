@@ -7,7 +7,7 @@ Execute one numbered task at a time. Check it off after its acceptance checks pa
   - Resolve both Compose configurations. Verify the build override uses the root Dockerfile and the runtime configuration resolves the requested image with no build section.
   - Confirm the same service, port, `128m` memory limit, and `/mnt/nas/smart-plug/{config,data,logs}` mounts. Confirm a missing `APP_IMAGE_REF` produces a configuration error.
 
-- [ ] **2. Add ARM64 CI on `dev`.** Run the existing tests, build with Compose, check the container, and publish the verified candidate. _Requirements 1.1–1.3._
+- [x] **2. Add ARM64 CI on `dev`.** Run the existing tests, build with Compose, check the container, and publish the verified candidate. _Requirements 1.1–1.3._
 
   - Push to `dev` and verify the Python and Chromium checks execute, the build reports `linux/arm64`, and the container responds at `/api/health`. Verify the same run records the source SHA, remote digest, and run identifiers and publishes an anonymously pullable candidate.
   - Exercise a failing test or failed smoke check for a fresh SHA and confirm GHCR receives no candidate for it. Confirm the CI workflow triggers only on `dev` pushes.
