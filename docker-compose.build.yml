@@ -1,0 +1,5 @@
+services:
+  smart-plug-monitor:
+    build:
+      context: .
+      dockerfile: Dockerfile

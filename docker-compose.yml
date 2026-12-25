@@ -1,9 +1,6 @@
 services:
   smart-plug-monitor:
-    image: smart-plug-monitor:local
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${APP_IMAGE_REF:?Set APP_IMAGE_REF to the image reference}
     ports:
       - "8080:8080"
     volumes:

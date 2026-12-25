@@ -2,7 +2,7 @@
 
 Execute one numbered task at a time. Check it off after its acceptance checks pass. The operator runs the Armbian checks.
 
-- [ ] **1. Separate Compose build and runtime configuration.** Keep the existing Dockerfile and add the build override. Make the runtime service consume `APP_IMAGE_REF`. _Requirements 1.2, 3.1–3.2._
+- [x] **1. Separate Compose build and runtime configuration.** Keep the existing Dockerfile and add the build override. Make the runtime service consume `APP_IMAGE_REF`. _Requirements 1.2, 3.1–3.2._
 
   - Resolve both Compose configurations. Verify the build override uses the root Dockerfile and the runtime configuration resolves the requested image with no build section.
   - Confirm the same service, port, `128m` memory limit, and `/mnt/nas/smart-plug/{config,data,logs}` mounts. Confirm a missing `APP_IMAGE_REF` produces a configuration error.
