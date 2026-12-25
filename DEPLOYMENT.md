@@ -30,7 +30,7 @@ Set `TAPO_USERNAME` and `TAPO_PASSWORD` in `.env`. Edit `/mnt/nas/smart-plug/con
 
 ## Pull, run, and verify
 
-Copy the runtime Compose file and `scripts/deploy-release.sh` from the release checkout to the existing project directory. Before the first cutover, save the previous Compose file outside that directory and retain its `smart-plug-monitor:local` image. Select the digest reference from the GitHub Release notes and run the update script from the project directory. It checks the NAS, pulls the image, waits for health, and saves `APP_IMAGE_REF` in `.env`. It restores the previous running image if recreation or the health check fails.
+Copy the runtime Compose file and `scripts/deploy-release.sh` from the `dev` checkout at commit `39416bf` or later to the existing project directory. The `v1.0.0` release predates the deployment script. Before the first cutover, save the previous Compose file outside that directory and retain its `smart-plug-monitor:local` image. Select the digest reference from the GitHub Release notes and run the update script from the project directory. It checks the NAS, pulls the image, waits for health, and saves `APP_IMAGE_REF` in `.env`. It restores the previous running image if recreation or the health check fails.
 
 ```sh
 sh scripts/deploy-release.sh 'ghcr.io/iryadifarhan/tapo-smartplug-lightweight-monitoring-web@sha256:<release-digest>'
