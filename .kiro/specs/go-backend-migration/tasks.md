@@ -21,9 +21,10 @@ Complete one numbered task at a time. Record its verification before marking it 
   - Run HTTP, WebSocket, and browser parity checks. Use a fake device to exercise command failures, timeouts, schedule execution, and webhook delivery before testing a physical relay.
   - Verified off-host with `go test . ./internal/...`, including captured Python API and WebSocket response comparisons, simulated scheduling and webhook delivery, and the existing desktop and narrow-screen dashboard checks against the Go server.
 
-- [ ] **5. Build and qualify the ARM64 release off-host.** _R4, R5._
+- [x] **5. Build and qualify the ARM64 release off-host.** _R4, R5._
   - Build, test, and publish the ARM64 image in CI. Record the digest, the complete image's DISK USAGE and CONTENT SIZE, and the measured space needed to pull and unpack it. Keep the Python release path available.
   - Rehearse switching back to Python after Go has written to copied NAS data. Record the rollback commands and the checks that determine whether the current data can be retained.
+  - [ARM64 CI run 51981121677](https://github.com/iryadifarhan/tapo-smartplug-lightweight-monitoring-web/actions/runs/51981121677) passed the browser, API, storage readback, deployment rollback, image smoke, and clean-runner pull checks. Candidate digest `sha256:45cd5942ef4a7756b58462379cd68c25ce9833d03a28c19e792f6fb30cf89f7d`. Docker reported **18.2 MB DISK USAGE** and **5.36 MB CONTENT SIZE**. The clean runner used **18,432,000 bytes** of additional filesystem space after pull and unpack. This measurement excludes transient peak allocation and must be rechecked against the Armbian host's storage layout before pulling.
 
 - [ ] **6. Replace Python with Go and verify in the maintenance window.** _R4, R5._
   - Check root and Docker storage headroom and the NAS mount. Confirm the current Python digest is installed for rollback. Pull only the prebuilt Go digest. Verify the Go image's DISK USAGE and CONTENT SIZE with `docker image ls --tree` on Armbian and recheck remaining space before stopping Python.
