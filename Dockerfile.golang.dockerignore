@@ -1,0 +1,15 @@
+**
+!*_go.go
+!go.mod
+!go.sum
+!internal/
+!internal/**
+!src/
+!src/static/
+!src/static/**
+!tests/
+!tests/fixtures/
+!tests/fixtures/go-migration/
+!tests/fixtures/go-migration/openapi.json
+!config/
+!config/settings.yaml

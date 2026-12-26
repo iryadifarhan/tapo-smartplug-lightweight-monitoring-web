@@ -1,0 +1,276 @@
+{
+  "auth_required": {
+    "body": {
+      "detail": "Authentication required"
+    },
+    "headers": {
+      "cache-control": "no-store",
+      "www-authenticate": "Basic realm=\"Smart Plug Monitor\", charset=\"UTF-8\""
+    },
+    "status": 401
+  },
+  "bad_action": {
+    "body": {
+      "detail": "Invalid request"
+    },
+    "headers": {},
+    "status": 400
+  },
+  "bad_hours": {
+    "body": {
+      "detail": "Invalid request"
+    },
+    "headers": {},
+    "status": 400
+  },
+  "bad_origin": {
+    "body": {
+      "detail": "Origin not allowed"
+    },
+    "headers": {},
+    "status": 403
+  },
+  "control": {
+    "body": {
+      "action": "on",
+      "is_on": true,
+      "plug_id": "desk"
+    },
+    "headers": {},
+    "status": 200
+  },
+  "degraded": {
+    "body": {
+      "configured_plugs": 2,
+      "connected_plugs": 1,
+      "status": "degraded",
+      "uptime_seconds": 0
+    },
+    "headers": {},
+    "status": 200
+  },
+  "energy": {
+    "body": {
+      "average_watts": 180.0,
+      "estimated_kwh": 0.001,
+      "peak_watts": 360.0,
+      "recent_samples": [
+        {
+          "power_watts": 360.0,
+          "timestamp": "2026-01-02T11:59:30Z"
+        },
+        {
+          "power_watts": 0.0,
+          "timestamp": "2026-01-02T11:59:40Z"
+        },
+        {
+          "power_watts": 180.0,
+          "timestamp": "2026-01-02T11:59:50Z"
+        }
+      ],
+      "sample_count": 3
+    },
+    "headers": {},
+    "status": 200
+  },
+  "health": {
+    "body": {
+      "configured_plugs": 2,
+      "connected_plugs": 2,
+      "status": "ok",
+      "uptime_seconds": 0
+    },
+    "headers": {},
+    "status": 200
+  },
+  "history_disabled": {
+    "body": {
+      "detail": "Energy history is disabled"
+    },
+    "headers": {},
+    "status": 404
+  },
+  "insufficient": {
+    "body": {
+      "covered_seconds": 0.0,
+      "data_status": "insufficient_data",
+      "energy_kwh": null,
+      "estimated_cost_idr": null,
+      "imported_seconds": 0.0,
+      "period": "daily",
+      "tariff_idr_per_kwh": "1500.25",
+      "window_end": "2026-01-02T12:00:00Z",
+      "window_start": "2026-01-01T12:00:00Z"
+    },
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "status": 200
+  },
+  "missing": {
+    "body": {
+      "detail": "Smart plug not found"
+    },
+    "headers": {},
+    "status": 404
+  },
+  "partial_imported": {
+    "body": {
+      "covered_seconds": 7220.0,
+      "data_status": "partial",
+      "energy_kwh": 0.126,
+      "estimated_cost_idr": 189,
+      "imported_seconds": 7200.0,
+      "period": "daily",
+      "tariff_idr_per_kwh": "1500.25",
+      "window_end": "2026-01-02T12:00:00Z",
+      "window_start": "2026-01-01T12:00:00Z"
+    },
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "status": 200
+  },
+  "recorded_csv": {
+    "body": "timestamp,plug_id,power_watts\r\n2026-01-02T11:59:30+00:00,desk,360.0\r\n2026-01-02T11:59:40+00:00,desk,0.0\r\n2026-01-02T11:59:50+00:00,desk,180.0\r\n",
+    "headers": {
+      "content-disposition": "attachment; filename=\"energy-history.csv\""
+    },
+    "status": 200
+  },
+  "reload": {
+    "body": {
+      "configured_plugs": 1
+    },
+    "headers": {},
+    "status": 200
+  },
+  "reload_rejected": {
+    "body": {
+      "detail": "polling_interval must be between 0 and 10 seconds (exclusive of 0)"
+    },
+    "headers": {},
+    "status": 400
+  },
+  "snapshot": {
+    "body": [
+      {
+        "configured_address": "desk.test",
+        "connection_ok": true,
+        "current": 0.0,
+        "is_on": false,
+        "last_update": "<timestamp>",
+        "name": "Desk",
+        "plug_id": "desk",
+        "power_available": true,
+        "power_watts": 0.0,
+        "relay_on_since": null,
+        "reported_ip": null,
+        "total_energy": 0.0,
+        "voltage": 230.0,
+        "wifi_ssid": null
+      },
+      {
+        "configured_address": "spare.test",
+        "connection_ok": true,
+        "current": null,
+        "is_on": false,
+        "last_update": "<timestamp>",
+        "name": "Spare",
+        "plug_id": "spare",
+        "power_available": false,
+        "power_watts": 0.0,
+        "relay_on_since": null,
+        "reported_ip": null,
+        "total_energy": null,
+        "voltage": null,
+        "wifi_ssid": null
+      }
+    ],
+    "headers": {},
+    "status": 200
+  },
+  "stale": {
+    "body": {
+      "configured_address": "desk.test",
+      "connection_ok": false,
+      "current": 0.18478260869565216,
+      "is_on": true,
+      "last_update": "<timestamp>",
+      "name": "Desk",
+      "plug_id": "desk",
+      "power_available": true,
+      "power_watts": 42.5,
+      "relay_on_since": null,
+      "reported_ip": null,
+      "total_energy": 0.0,
+      "voltage": 230.0,
+      "wifi_ssid": null
+    },
+    "headers": {},
+    "status": 200
+  },
+  "tariff": {
+    "body": {
+      "tariff_idr_per_kwh": "1500.25"
+    },
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "status": 200
+  },
+  "ws_bad_origin": 1008,
+  "ws_changed": {
+    "configured_address": "desk.test",
+    "connection_ok": true,
+    "current": 0.18478260869565216,
+    "is_on": true,
+    "last_update": "<timestamp>",
+    "name": "Desk",
+    "plug_id": "desk",
+    "power_available": true,
+    "power_watts": 42.5,
+    "relay_on_since": null,
+    "reported_ip": null,
+    "total_energy": 0.0,
+    "voltage": 230.0,
+    "wifi_ssid": null
+  },
+  "ws_initial": [
+    {
+      "configured_address": "desk.test",
+      "connection_ok": true,
+      "current": 0.0,
+      "is_on": false,
+      "last_update": "<timestamp>",
+      "name": "Desk",
+      "plug_id": "desk",
+      "power_available": true,
+      "power_watts": 0.0,
+      "relay_on_since": null,
+      "reported_ip": null,
+      "total_energy": 0.0,
+      "voltage": 230.0,
+      "wifi_ssid": null
+    },
+    {
+      "configured_address": "spare.test",
+      "connection_ok": true,
+      "current": null,
+      "is_on": false,
+      "last_update": "<timestamp>",
+      "name": "Spare",
+      "plug_id": "spare",
+      "power_available": false,
+      "power_watts": 0.0,
+      "relay_on_since": null,
+      "reported_ip": null,
+      "total_energy": null,
+      "voltage": null,
+      "wifi_ssid": null
+    }
+  ],
+  "ws_reload": {
+    "event": "configuration_changed"
+  }
+}

@@ -1,0 +1,5 @@
+smart_plugs:
+  - {name: Desk, ip: desk.test}
+  - {name: Spare, ip: spare.test}
+polling_interval: 10
+energy_history: true
