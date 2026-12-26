@@ -40,6 +40,8 @@ jobs:
               if case is None or case.find('skipped') is not None or case.find('failure') is not None or case.find('error') is not None:
                   raise SystemExit(f'Browser test did not pass: {name}')
           PY
+      - name: Check deployment script syntax
+        run: sh -n scripts/deploy-release.sh
       - name: Build and inspect ARM64 image
         run: |
           docker compose -f docker-compose.yml -f docker-compose.build.yml build smart-plug-monitor
