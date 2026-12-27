@@ -1,0 +1,132 @@
+name: Go ARM64 candidate
+
+on:
+  push:
+    branches:
+      - 'go-migration/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: ghcr.io/iryadifarhan/tapo-smartplug-lightweight-monitoring-web
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run Go parity checks and browser tests
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m playwright install --with-deps chromium
+          export GO_MIGRATION_PYTHON="$(command -v python)"
+          CGO_ENABLED=0 go test . ./internal/... -count=1
+          python -m pytest tests/test_deploy_release.py -q
+      - name: Enable the containerd image store on the CI runner
+        run: |
+          sudo python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("/etc/docker/daemon.json")
+          config = json.loads(path.read_text()) if path.exists() else {}
+          config.setdefault("features", {})["containerd-snapshotter"] = True
+          path.write_text(json.dumps(config))
+          PY
+          sudo systemctl restart docker
+      - name: Build and smoke-test the ARM64 container
+        run: |
+          set -euo pipefail
+          image="$IMAGE_NAME:go-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker buildx build --platform linux/arm64 --provenance=false --sbom=false \
+            --load -f Dockerfile.golang -t "$image" .
+          test "$(docker image inspect "$image" --format '{{.Os}}/{{.Architecture}}')" = linux/arm64
+          trap 'docker rm -f go-monitor-smoke >/dev/null 2>&1 || true' EXIT
+          docker run -d --name go-monitor-smoke --memory 128m -p 127.0.0.1:18080:8080 \
+            --tmpfs /app/data:uid=10001,gid=10001 --tmpfs /app/logs:uid=10001,gid=10001 "$image"
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/api/health &&
+               curl -fsS -o /dev/null http://127.0.0.1:18080/ &&
+               docker exec go-monitor-smoke /app/smart-plug-monitor healthcheck; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs go-monitor-smoke
+          exit 1
+      - name: Check image storage
+        run: |
+          image="$IMAGE_NAME:go-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker image ls --tree "$image" | tee image-sizes.txt
+          python3 .github/scripts/check-go-image-size.py "$image" image-sizes.txt
+      - name: Publish the Go candidate
+        id: publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          image="$IMAGE_NAME:go-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+          digest=$(docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' | jq -er '.digest')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'image=%s@%s\n' "$IMAGE_NAME" "$digest" >> "$GITHUB_OUTPUT"
+          printf '%s@%s\n' "$IMAGE_NAME" "$digest" > go-image-ref.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: go-arm64-candidate
+          path: |
+            go-image-ref.txt
+            image-sizes.txt
+          if-no-files-found: error
+
+  qualify-pull:
+    runs-on: ubuntu-24.04-arm
+    needs: build
+    env:
+      IMAGE: ${{ needs.build.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable the containerd image store on the CI runner
+        run: |
+          sudo python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("/etc/docker/daemon.json")
+          config = json.loads(path.read_text()) if path.exists() else {}
+          config.setdefault("features", {})["containerd-snapshotter"] = True
+          path.write_text(json.dumps(config))
+          PY
+          sudo systemctl restart docker
+      - name: Measure the pull and unpack footprint
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker_root="$(docker info --format '{{.DockerRootDir}}')"
+          df -B1 / "$docker_root" /var/lib/containerd > disk-before.txt
+          docker pull "$IMAGE"
+          df -B1 / "$docker_root" /var/lib/containerd > disk-after.txt
+          docker image ls --tree | tee pulled-image-sizes.txt
+          printf '%s\n' "$IMAGE" > go-image-ref.txt
+          cat disk-before.txt disk-after.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: go-arm64-pull-evidence
+          path: |
+            go-image-ref.txt
+            disk-before.txt
+            disk-after.txt
+            pulled-image-sizes.txt
+          if-no-files-found: error
