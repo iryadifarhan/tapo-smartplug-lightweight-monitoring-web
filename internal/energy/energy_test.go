@@ -97,22 +97,32 @@ func TestImportDryRunIdempotencyAndPythonReadback(t *testing.T) {
 	if err != nil || reopened.Count != 1 {
 		t.Fatalf("reopen: %+v, %v", reopened, err)
 	}
-	if python := os.Getenv("GO_MIGRATION_PYTHON"); python != "" {
+	if python := os.Getenv("GO_TEST_PYTHON"); python != "" {
 		command := exec.Command(python, "-c", `
+import csv
+import json
+import sqlite3
 import sys
 from pathlib import Path
-from datetime import datetime, UTC, timedelta
 from decimal import Decimal
-from src.imported_energy import ImportedEnergyStore
-from src.electricity_tariff import TariffStore
-from src.energy_history import EnergyHistory
+
 p = Path(sys.argv[1])
-now = datetime(2026,1,2,11,tzinfo=UTC)
-assert [b.kwh for b in ImportedEnergyStore(p / 'imported-energy.sqlite3').for_window('desk', now-timedelta(days=1), now)] == [Decimal('.125'), Decimal('0')]
-assert TariffStore(p / 'electricity-tariff.json').read() == Decimal('1500.25')
-assert list(EnergyHistory(str(p)).power_rows('desk', now.date(), now.date())) == [('2026-01-02T11:00:00+00:00', '23.0')]
+db = sqlite3.connect((p / "imported-energy.sqlite3").as_uri() + "?mode=ro", uri=True)
+with db:
+    rows = db.execute(
+        "SELECT kind, start_utc, end_utc, kwh FROM energy_buckets "
+        "WHERE plug_id = ? ORDER BY start_utc", ("desk",)
+    ).fetchall()
+    assert db.execute("SELECT plug_id, zone FROM source_zones").fetchall() == [("desk", "UTC")]
+db.close()
+assert [(kind, start, end, Decimal(kwh)) for kind, start, end, kwh in rows] == [
+    ("hour", "2026-01-02T08:00:00+00:00", "2026-01-02T09:00:00+00:00", Decimal(".125")),
+    ("hour", "2026-01-02T09:00:00+00:00", "2026-01-02T10:00:00+00:00", Decimal("0")),
+]
+assert json.loads((p / "electricity-tariff.json").read_text()) == {"tariff_idr_per_kwh": "1500.25"}
+with (p / "power-2026-01-02.csv").open(newline="") as source:
+    assert list(csv.reader(source)) == [["2026-01-02T11:00:00+00:00", "desk", "23.0"]]
 `, dir)
-		command.Dir = filepath.Join("..", "..")
 		if out, err := command.CombinedOutput(); err != nil {
 			t.Fatalf("Python readback: %v\n%s", err, out)
 		}

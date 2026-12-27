@@ -258,9 +258,9 @@ func until(t *testing.T, condition func() bool) {
 }
 
 func TestGoDashboardInBrowser(t *testing.T) {
-	python := os.Getenv("GO_MIGRATION_PYTHON")
+	python := os.Getenv("GO_TEST_PYTHON")
 	if python == "" {
-		t.Skip("set GO_MIGRATION_PYTHON to a Python with Playwright installed")
+		t.Skip("set GO_TEST_PYTHON to a Python with Playwright installed")
 	}
 	app, desk, _ := testApplication(t, webAuth{})
 	server := httptest.NewServer(app.handler())
@@ -270,24 +270,32 @@ func TestGoDashboardInBrowser(t *testing.T) {
 	} {
 		desk.on.Store(false)
 		until(t, func() bool { status, _ := app.current().manager.Status("desk"); return status.Connected && !status.On })
-		command := exec.CommandContext(t.Context(), python, "-c", `
-import sys
-from playwright.sync_api import Error, sync_playwright
-from tests import test_properties
-with sync_playwright() as playwright:
-    try:
-        browser = playwright.chromium.launch(headless=True)
-    except Error:
-        browser = playwright.chromium.launch(channel="msedge", headless=True)
-    with browser:
-        page = browser.new_page(viewport={"width": 390, "height": 844})
-        page.set_default_timeout(4000)
-        page.goto(sys.argv[1])
-        getattr(test_properties, sys.argv[2])(page)
-`, server.URL, name)
+		command := exec.CommandContext(t.Context(), python, filepath.Join("tests", "browser_checks.py"), server.URL, name)
 		if out, err := command.CombinedOutput(); err != nil {
 			t.Fatalf("%s: %v\n%s", name, err, out)
 		}
+	}
+}
+
+func TestControlRateLimitIsPerPlug(t *testing.T) {
+	app, _, _ := testApplication(t, webAuth{})
+	handler := app.handler()
+	control := func(id string) int {
+		request := httptest.NewRequest(http.MethodPost, "/api/plugs/"+id+"/control", strings.NewReader(`{"action":"on"}`))
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		return response.Code
+	}
+	for i := 0; i < 5; i++ {
+		if status := control("desk"); status != http.StatusOK {
+			t.Fatalf("request %d: got HTTP %d", i+1, status)
+		}
+	}
+	if status := control("desk"); status != http.StatusTooManyRequests {
+		t.Fatalf("sixth request: got HTTP %d", status)
+	}
+	if status := control("spare"); status != http.StatusOK {
+		t.Fatalf("independent plug: got HTTP %d", status)
 	}
 }
 

@@ -5,7 +5,7 @@ Complete one numbered task at a time. Record its verification before marking it 
 - [x] **1. Capture Python compatibility fixtures.** _R2, R3._
   - Record sanitized API and WebSocket fixtures, representative YAML, CSV, tariff and SQLite files, and valid and invalid `.xls` cases.
   - Cover zero and unavailable readings, stale and offline devices, reload failures, auth and origin checks, and estimates with partial or imported coverage.
-  - Verified by running `scripts/capture-go-fixtures.py` against FastAPI with simulated plugs and generated NAS data. Captured responses and files are in `tests/fixtures/go-migration/`.
+  - Verified against FastAPI with simulated plugs and generated NAS data before the Python backend was retired. Captured responses and files remain in `tests/fixtures/go-migration/`.
 
 - [x] **2. Implement and verify the Go device adapter off-host.** _R1, R5._
   - Reuse the adapter from the read-only probe implementation where applicable. Verify separate polling loops, supported telemetry and units, fresh timestamps, 403 reauthentication and one retry, timeout and backoff, and reconnect recovery with a simulated device.

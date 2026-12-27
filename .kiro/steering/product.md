@@ -3,7 +3,7 @@
 ## Smart Plug Web Monitor
 
 ### Purpose
-A lightweight web application to monitor and control TP-Link Tapo P115 smart plugs using Python-kasa library, with Docker deployment on ARM-based systems.
+A lightweight web application to monitor and control TP-Link Tapo P115 smart plugs, with Docker deployment on ARM-based systems.
 
 ### Target Users
 - Home automation enthusiasts
@@ -19,9 +19,9 @@ A lightweight web application to monitor and control TP-Link Tapo P115 smart plu
 5. Configuration management for multiple smart plugs
 
 ### Technology Stack
-- **Backend**: Python with FastAPI (async)
+- **Backend**: Go with an embedded dashboard
 - **Frontend**: HTML/CSS/JavaScript with Chart.js
-- **Device Communication**: Python-kasa library
+- **Device Communication**: `tess1o/tapo-go` via KLAP
 - **Containerization**: Docker with multi-stage builds
 - **Architecture**: ARM/aarch64 optimized
 - **Deployment**: Docker Compose

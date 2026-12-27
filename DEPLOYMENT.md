@@ -1,6 +1,6 @@
 # Deploy on Armbian aarch64
 
-## Go candidate cutover
+## First cutover from Python to Go
 
 Use this procedure only after the Go ARM64 candidate passes its CI checks and an operator approves the maintenance window. CI builds the image, records its digest and Docker size, and measures a pull on a separate runner. The Armbian host pulls the image and reuses the current Compose service.
 
@@ -37,7 +37,7 @@ sudo env APP_IMAGE_REF="$PYTHON_IMAGE_REF" docker compose up -d --pull never --n
 
 If the Go digest had already been persisted, restore `APP_IMAGE_REF` to the Python reference. Check the dashboard and per-plug freshness after restarting.
 
-## Existing release procedure
+## Go release deployment
 
 Use an Armbian aarch64 host with Docker Engine, Compose v2, and network access to the configured Tapo P115 devices. Run the commands from the project directory on the host.
 
@@ -69,7 +69,7 @@ Set `TAPO_USERNAME` and `TAPO_PASSWORD` in `.env`. Edit `/mnt/nas/smart-plug/con
 
 ## Pull, run, and verify
 
-Copy the runtime Compose file and `scripts/deploy-release.sh` from the `dev` checkout at commit `39416bf` or later to the existing project directory. The `v1.0.0` release predates the deployment script. Before the first cutover, save the previous Compose file outside that directory and retain its `smart-plug-monitor:local` image. Select the digest reference from the GitHub Release notes and run the update script from the project directory. It checks the NAS, pulls the image, waits for health, and saves `APP_IMAGE_REF` in `.env`. It restores the previous running image if recreation or the health check fails.
+Copy the runtime Compose file and `scripts/deploy-release.sh` to the deployment directory. Select the published Go digest from the `dev` CI candidate evidence or a Go release. Check space on the filesystems holding Docker and containerd data before pulling. Run the update script from the deployment directory. It checks the NAS, pulls the image, waits for health, and saves `APP_IMAGE_REF` in `.env`. It restores the previous running image if recreation or the health check fails.
 
 ```sh
 sh scripts/deploy-release.sh 'ghcr.io/iryadifarhan/tapo-smartplug-lightweight-monitoring-web@sha256:<release-digest>'
