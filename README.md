@@ -1,34 +1,26 @@
 # Smart Plug Web Monitor
 
-Monitor TP-Link Tapo P115 plugs on your local network, view live power readings, and switch devices on or off. The Python 3.12 service runs on Windows or Linux for development and targets an aarch64 Armbian STB for Docker deployment.
+Monitor TP-Link Tapo P115 plugs on your local network, view live power readings, and switch devices on or off. The Go service embeds the dashboard in one executable. The default Dockerfile builds it for the target architecture, and CI publishes an ARM64 image for Armbian.
 
 ## Run locally
 
-1. Install Python 3.12 and create a virtual environment.
-
-   ```sh
-   python -m venv venv
-   ```
-
-2. Install the runtime dependencies and copy the Tapo credential template.
+1. Install Go 1.27.1, the version used by CI, and copy the Tapo credential template.
 
    On Windows PowerShell:
 
    ```powershell
-   .\venv\Scripts\python.exe -m pip install -r requirements.txt
    Copy-Item .env.example .env
    ```
 
    On Linux:
 
    ```sh
-   venv/bin/python -m pip install -r requirements.txt
    cp .env.example .env
    ```
 
-3. Fill in `TAPO_USERNAME` and `TAPO_PASSWORD` in `.env`, then list your devices in `config/settings.yaml`. See [the example settings](config/example_settings.yaml) for the expected `name`, `ip`, and `type` fields. An empty device list starts a dashboard without contacting any plug.
+2. Fill in `TAPO_USERNAME` and `TAPO_PASSWORD` in `.env`, then list your devices in `config/settings.yaml`. See [the example settings](config/example_settings.yaml) for the expected `name`, `ip`, and `type` fields. An empty device list starts a dashboard without contacting any plug.
 
-4. Run `.\venv\Scripts\python.exe -m src.main` on Windows or `venv/bin/python -m src.main` on Linux. Open <http://localhost:8080>.
+3. Run `go run .` from the repository root and open <http://localhost:8080>.
 
 Use **Reload configuration** to apply device list and credential changes. **Activity log** shows recent diagnostics. Device status is available at `/api/plugs`, service health at `/api/health`, and OpenAPI documentation at `/docs`.
 
@@ -97,7 +89,7 @@ export_timezone='Asia/Jakarta'
 workbook='./Penggunaan Energi .xls'
 
 docker compose run --rm --no-deps -T smart-plug-monitor \
-  python -m src.import_energy --plug-id "$plug_id" --timezone "$export_timezone" \
+  import-energy --plug-id "$plug_id" --timezone "$export_timezone" \
   --dry-run - < "$workbook"
 ```
 
@@ -111,21 +103,29 @@ Set `WEBHOOK_URL` in `.env` or the process environment, then reload configuratio
 
 ## Test locally
 
-Using the virtual environment's Python, install development dependencies and run the suite.
+Run the backend checks with Go.
+
+```sh
+go test . ./internal/...
+go vet . ./internal/...
+```
+
+The browser and release-tool checks use Python as test tooling. To run them with Chromium, activate a Python virtual environment first and run these commands in a POSIX shell.
 
 ```sh
 python -m pip install -r requirements-dev.txt
 python -m playwright install chromium
+GO_TEST_PYTHON="$(command -v python)" go test . ./internal/... -count=1
 python -m pytest -q
 ```
 
-The browser test can also use an installed Microsoft Edge. The device tests use an in-memory simulator and synthetic credentials.
+On PowerShell, set `$env:GO_TEST_PYTHON` to the virtual environment's `python.exe` path before running the Go tests. The browser checks can also use an installed Microsoft Edge. The device tests use simulated plugs and synthetic credentials.
 
 ## Run on Armbian with Docker
 
 Install Docker Engine and Compose v2. With the NAS mounted at `/mnt/nas`, prepare `smart-plug/config`, `smart-plug/data`, and `smart-plug/logs` under that mount. Make data and logs writable by container UID/GID `10001:10001`. Copy `config/settings.yaml` to the NAS config directory and supply your Tapo credentials in the project’s `.env`.
 
-Select a digest from the GitHub Release and follow the [Armbian deployment guide](DEPLOYMENT.md) to pull it, start the service, and verify health.
+Select a Go image digest from a successful `dev` CI run or a Go release, then follow the [Armbian deployment guide](DEPLOYMENT.md) to pull it, start the service, and verify health.
 
 Compose exposes port 8080, caps container memory at 128 MiB, and rotates Docker logs at three files of 10 MB each. The image uses the same Dockerfile on ARM64 and x86-64.
 

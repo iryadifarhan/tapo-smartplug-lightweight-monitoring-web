@@ -15,54 +15,65 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04-arm
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
     env:
       APP_IMAGE_REF: ghcr.io/iryadifarhan/tapo-smartplug-lightweight-monitoring-web:dev-${{ github.sha }}
       IMAGE_NAME: ghcr.io/iryadifarhan/tapo-smartplug-lightweight-monitoring-web
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install test dependencies and Chromium
+      - name: Run Go tests, browser checks, and release tooling tests
         run: |
           python -m pip install -r requirements-dev.txt
           python -m playwright install --with-deps chromium
-      - name: Run tests
-        run: |
-          python -m pytest tests/ --junitxml=test-results.xml
-          python - <<'PY'
-          import xml.etree.ElementTree as ET
-
-          cases = {case.get('name'): case for case in ET.parse('test-results.xml').iter('testcase')}
-          for name in ('test_browser_matches_api_and_displays_control_feedback',
-                       'test_dashboard_remains_operable_on_a_narrow_touch_screen'):
-              case = cases.get(name)
-              if case is None or case.find('skipped') is not None or case.find('failure') is not None or case.find('error') is not None:
-                  raise SystemExit(f'Browser test did not pass: {name}')
-          PY
+          export GO_TEST_PYTHON="$(command -v python)"
+          CGO_ENABLED=0 go test . ./internal/... -count=1
+          go vet . ./internal/...
+          python -m pytest -q
       - name: Check deployment script syntax
         run: sh -n scripts/deploy-release.sh
-      - name: Build and inspect ARM64 image
+      - name: Enable the containerd image store on the CI runner
+        run: bash .github/scripts/enable-containerd.sh
+      - name: Build and inspect the default ARM64 Go image
+        env:
+          BUILDX_NO_DEFAULT_ATTESTATIONS: '1'
         run: |
-          docker compose -f docker-compose.yml -f docker-compose.build.yml build smart-plug-monitor
+          docker compose -f docker-compose.yml -f docker-compose.build.yml build \
+            --build-arg SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" smart-plug-monitor
           test "$(docker image inspect "$APP_IMAGE_REF" --format '{{.Os}}/{{.Architecture}}')" = linux/arm64
+          test "$(docker image inspect "$APP_IMAGE_REF" --format '{{json .Config.Entrypoint}}')" = '["/app/smart-plug-monitor"]'
       - name: Smoke-test image
         run: |
           set -euo pipefail
           trap 'docker rm -f monitor-smoke >/dev/null 2>&1 || true' EXIT
-          docker run -d --name monitor-smoke -p 127.0.0.1:18080:8080 \
+          docker run -d --name monitor-smoke --memory 128m -p 127.0.0.1:18080:8080 \
             --tmpfs /app/data:uid=10001,gid=10001 --tmpfs /app/logs:uid=10001,gid=10001 "$APP_IMAGE_REF"
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:18080/api/health; then exit 0; fi
+            if curl -fsS http://127.0.0.1:18080/api/health &&
+               curl -fsS -o /dev/null http://127.0.0.1:18080/ &&
+               docker exec monitor-smoke /app/smart-plug-monitor healthcheck; then
+              exit 0
+            fi
             sleep 2
           done
           docker logs monitor-smoke
           exit 1
+      - name: Check image storage
+        run: |
+          docker image ls --tree "$APP_IMAGE_REF" | tee image-sizes.txt
+          python3 .github/scripts/check-go-image-size.py "$APP_IMAGE_REF" image-sizes.txt
       - name: Log in to GHCR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Publish candidate and record evidence
+        id: publish
         run: |
           set -euo pipefail
           built_id=$(docker image inspect "$APP_IMAGE_REF" --format '{{.Id}}')
@@ -84,8 +95,41 @@ jobs:
           jq -n --arg sha "$GITHUB_SHA" --arg candidate "$APP_IMAGE_REF" --arg digest "$digest" \
             --arg run_id "$GITHUB_RUN_ID" --arg run_attempt "$GITHUB_RUN_ATTEMPT" \
             '{sha: $sha, candidate: $candidate, digest: $digest, run_id: $run_id, run_attempt: $run_attempt}' > candidate-evidence.json
+          printf 'image=%s@%s\n' "$IMAGE_NAME" "$digest" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: candidate-evidence-${{ github.run_attempt }}
-          path: candidate-evidence.json
+          path: |
+            candidate-evidence.json
+            image-sizes.txt
+          if-no-files-found: error
+
+  qualify-pull:
+    runs-on: ubuntu-24.04-arm
+    needs: build
+    env:
+      IMAGE: ${{ needs.build.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable the containerd image store on the CI runner
+        run: bash .github/scripts/enable-containerd.sh
+      - name: Measure pull and unpack storage
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker_root="$(docker info --format '{{.DockerRootDir}}')"
+          df -B1 / "$docker_root" /var/lib/containerd > disk-before.txt
+          docker pull "$IMAGE"
+          df -B1 / "$docker_root" /var/lib/containerd > disk-after.txt
+          docker image ls --tree > pulled-image-sizes.txt
+          cat disk-before.txt disk-after.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: go-arm64-pull-evidence-${{ github.run_attempt }}
+          path: |
+            disk-before.txt
+            disk-after.txt
+            pulled-image-sizes.txt
           if-no-files-found: error

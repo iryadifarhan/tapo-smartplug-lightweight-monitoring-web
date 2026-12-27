@@ -1,5 +1,44 @@
 # Deploy on Armbian aarch64
 
+## First cutover from Python to Go
+
+Use this procedure only after the Go ARM64 candidate passes its CI checks and an operator approves the maintenance window. CI builds the image, records its digest and Docker size, and measures a pull on a separate runner. The Armbian host pulls the image and reuses the current Compose service.
+
+On Armbian, run `docker info --format '{{.DockerRootDir}}'` and inspect the configured containerd storage directory. Use `df -h` on `/`, those storage paths, and `/mnt/nas`. Confirm `/mnt/nas` is mounted. Compare the space consumed by the CI pull and unpack with free space on the filesystems that will hold the image. Defer the cutover if there is insufficient space with the current Python image retained.
+
+From the existing deployment directory, record the installed Python image reference and ID. Set `GO_IMAGE_REF` to the digest from the qualified CI run.
+
+```sh
+container=$(sudo docker compose ps -q smart-plug-monitor)
+test -n "$container" || exit 1
+PYTHON_IMAGE_REF=$(sudo docker inspect --format '{{.Config.Image}}' "$container")
+PYTHON_IMAGE_ID=$(sudo docker inspect --format '{{.Image}}' "$container")
+test "$(sudo docker image inspect --format '{{.Id}}' "$PYTHON_IMAGE_REF")" = "$PYTHON_IMAGE_ID" || exit 1
+sudo docker pull "${GO_IMAGE_REF:?Set GO_IMAGE_REF to the qualified ARM64 digest}"
+sudo docker image ls --tree
+```
+
+Verify the Go image uses under **80 MB DISK USAGE** and recheck disk headroom. Record the Python reference and ID with the backup. Stop Python before taking a consistent backup of `/mnt/nas/smart-plug/data` under a separate NAS backup directory, and confirm the backup completed before starting Go.
+
+```sh
+sudo docker compose stop smart-plug-monitor
+# Take and verify the NAS backup before running the next command.
+sudo env APP_IMAGE_REF="$GO_IMAGE_REF" docker compose up -d --pull never --no-build smart-plug-monitor
+```
+
+Check `/api/plugs` across repeated polls, dashboard access, and history writes when enabled. With operator approval, test both relay states on the designated safe plug and restore its original state and schedules. Record container memory use, restarts, and OOM status. Once accepted, persist the Go digest as `APP_IMAGE_REF` in the existing deployment environment. Keep the verified Python reference and backup available.
+
+If verification fails, stop Go before restarting Python. Use the current data if it remains intact and Python-compatible. If it does not, preserve the failed data and restore the backup while the service is stopped.
+
+```sh
+sudo env APP_IMAGE_REF="$GO_IMAGE_REF" docker compose stop smart-plug-monitor
+sudo env APP_IMAGE_REF="$PYTHON_IMAGE_REF" docker compose up -d --pull never --no-build smart-plug-monitor
+```
+
+If the Go digest had already been persisted, restore `APP_IMAGE_REF` to the Python reference. Check the dashboard and per-plug freshness after restarting.
+
+## Go release deployment
+
 Use an Armbian aarch64 host with Docker Engine, Compose v2, and network access to the configured Tapo P115 devices. Run the commands from the project directory on the host.
 
 ## Prepare the NAS and credentials
@@ -30,7 +69,7 @@ Set `TAPO_USERNAME` and `TAPO_PASSWORD` in `.env`. Edit `/mnt/nas/smart-plug/con
 
 ## Pull, run, and verify
 
-Copy the runtime Compose file and `scripts/deploy-release.sh` from the `dev` checkout at commit `39416bf` or later to the existing project directory. The `v1.0.0` release predates the deployment script. Before the first cutover, save the previous Compose file outside that directory and retain its `smart-plug-monitor:local` image. Select the digest reference from the GitHub Release notes and run the update script from the project directory. It checks the NAS, pulls the image, waits for health, and saves `APP_IMAGE_REF` in `.env`. It restores the previous running image if recreation or the health check fails.
+Copy the runtime Compose file and `scripts/deploy-release.sh` to the deployment directory. Select the published Go digest from the `dev` CI candidate evidence or a Go release. Check space on the filesystems holding Docker and containerd data before pulling. Run the update script from the deployment directory. It checks the NAS, pulls the image, waits for health, and saves `APP_IMAGE_REF` in `.env`. It restores the previous running image if recreation or the health check fails.
 
 ```sh
 sh scripts/deploy-release.sh 'ghcr.io/iryadifarhan/tapo-smartplug-lightweight-monitoring-web@sha256:<release-digest>'
