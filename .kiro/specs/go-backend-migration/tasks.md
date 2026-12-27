@@ -26,10 +26,12 @@ Complete one numbered task at a time. Record its verification before marking it 
   - Rehearse switching back to Python after Go has written to copied NAS data. Record the rollback commands and the checks that determine whether the current data can be retained.
   - [ARM64 CI run 51981121677](https://github.com/iryadifarhan/tapo-smartplug-lightweight-monitoring-web/actions/runs/51981121677) passed the browser, API, storage readback, deployment rollback, image smoke, and clean-runner pull checks. Candidate digest `sha256:45cd5942ef4a7756b58462379cd68c25ce9833d03a28c19e792f6fb30cf89f7d`. Docker reported **18.2 MB DISK USAGE** and **5.36 MB CONTENT SIZE**. The clean runner used **18,432,000 bytes** of additional filesystem space after pull and unpack. This measurement excludes transient peak allocation and must be rechecked against the Armbian host's storage layout before pulling.
 
-- [ ] **6. Replace Python with Go and verify in the maintenance window.** _R4, R5._
+- [x] **6. Replace Python with Go and verify in the maintenance window.** _R4, R5 with the operator-approved relay-test waiver below._
   - Check root and Docker storage headroom and the NAS mount. Confirm the current Python digest is installed for rollback. Pull only the prebuilt Go digest. Verify the Go image's DISK USAGE and CONTENT SIZE with `docker image ls --tree` on Armbian and recheck remaining space before stopping Python.
   - With operator approval, stop Python, back up its data to the NAS, and recreate the same service using the Go digest with `--no-build`. Verify fresh live readings across repeated polls for each plug, dashboard access, and continuing history writes when enabled.
-  - Pause schedules for the designated safe plug, record its original relay state, verify ON and OFF with fresh device reads, and restore the original state and schedules. Record memory use, restarts, and OOM status. Apply the rollback criteria if triggered. Retain the Python digest and backup.
+  - Record memory use, restarts, and OOM status. Apply the rollback criteria if triggered. Retain the Python digest and backup.
+  - The production service switched to the qualified Go digest. Verified the dashboard, successive P115 readings, and new NAS history records. Armbian reported **18.2 MB DISK USAGE**, **5.36 MB CONTENT SIZE**, and **3.113 MiB** container memory at the verification sample, with zero restarts and no OOM kill.
+  - The operator waived the R5 live relay test for this deployment. `pluh` is the only configured plug and supplies power to Armbian. The OFF attempt interrupted Armbian before a fresh device poll could verify either transition. After the operator restored power, verified that the NAS remounted, the Go monitor restarted, `pluh` reported ON, and new telemetry and NAS history records resumed. The physical relay test was skipped for acceptance. Keep `pluh` out of future relay tests while it supplies Armbian.
 
 ## Feasibility baseline
 
